@@ -1,6 +1,24 @@
 [phases.setup]
 nixpkgsArchive = '51ad838b03a05b1de6f9f2a0fffecee64a9788ee'
-aptPkgs = ['openssl']
+aptPkgs = [
+  'openssl',
+  'ca-certificates',
+  'fonts-liberation',
+  'libnspr4',
+  'libnss3',
+  'libatk1.0-0',
+  'libatk-bridge2.0-0',
+  'libcups2',
+  'libdrm2',
+  'libxkbcommon0',
+  'libxcomposite1',
+  'libxdamage1',
+  'libxfixes3',
+  'libxrandr2',
+  'libgbm1',
+  'libpango-1.0-0',
+  'libcairo2',
+]
 
 [phases.build]
 cmds = ['npx prisma generate', 'npm run build']
