@@ -4,6 +4,7 @@ import { ThemeProvider } from "./components/theme-provider/ThemeProvider";
 import { ToastProvider } from "./components/ui/Toast";
 import { AuthProvider } from "./components/auth/AuthProvider";
 import { NotificationManager } from "./components/notifications/NotificationManager";
+import { NumberInputScrollGuard } from "./components/ui/NumberInputScrollGuard";
 
 export const metadata: Metadata = {
   title: "Premier Ranch Kitale",
@@ -20,6 +21,7 @@ export default function RootLayout({
       <body>
         <ThemeProvider>
           <AuthProvider>
+            <NumberInputScrollGuard />
             <NotificationManager />
             <ToastProvider>{children}</ToastProvider>
           </AuthProvider>
