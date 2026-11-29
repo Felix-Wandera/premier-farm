@@ -14,11 +14,13 @@
     "node": ">=22.12.0"
   },
   "dependencies": {
+    "@google/generative-ai": "^0.24.1",
     "@prisma/adapter-pg": "^7.7.0",
     "@prisma/client": "^7.7.0",
     "@types/nodemailer": "^8.0.0",
     "@types/web-push": "^3.6.4",
     "bcryptjs": "^3.0.3",
+    "handlebars": "^4.7.10",
     "jose": "^6.2.2",
     "lucide-react": "^1.7.0",
     "next": "16.2.1",
@@ -26,6 +28,7 @@
     "nodemailer": "^8.0.5",
     "pg": "^8.20.0",
     "prisma-client": "^0.0.0",
+    "puppeteer-core": "^25.19.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "web-push": "^3.6.7",

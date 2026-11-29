@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{brandName}} — {{reportTitle}}</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 16mm 16mm 18mm 16mm;
+    }
+
+    @page :first {
+      margin: 0;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #FFFFFF;
+      color: #0F172A;
+      font-size: 9pt;
+      line-height: 1.5;
+    }
+
+    /* Full-bleed Page 1 Cover */
+    .cover-page {
+      width: 210mm;
+      height: 297mm;
+      padding: 18mm 20mm 16mm 20mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #FFFFFF;
+      overflow: hidden;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    /* Fluid Anti-Spillage Content Sections */
+    .report-section {
+      page-break-before: always;
+      break-before: page;
+    }
+
+    .report-section:first-of-type {
+      page-break-before: auto;
+      break-before: auto;
+    }
+
+    /* Typography & Section Headings */
+    .brand-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 3px solid #047857;
+      padding-bottom: 14px;
+      margin-bottom: 28px;
+    }
+
+    .brand-name {
+      font-size: 20pt;
+      font-weight: 900;
+      color: #047857;
+      letter-spacing: -0.5px;
+      line-height: 1.1;
+    }
+
+    .brand-tagline {
+      font-size: 8.5pt;
+      font-weight: 700;
+      color: #64748B;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      margin-top: 3px;
+    }
+
+    .cover-eyebrow {
+      font-size: 8.5pt;
+      font-weight: 800;
+      color: #047857;
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      margin-bottom: 6px;
+    }
+
+    .cover-title {
+      font-size: 23pt;
+      font-weight: 900;
+      color: #0F172A;
+      line-height: 1.18;
+      margin: 0 0 10px 0;
+    }
+
+    .cover-subtitle {
+      font-size: 10pt;
+      color: #475569;
+      margin: 0;
+      line-height: 1.5;
+    }
+
+    .meta-dossier {
+      background: #F8FAFC;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin: 22px 0;
+    }
+
+    .meta-label {
+      font-size: 7.5pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #047857;
+    }
+
+    .meta-value {
+      font-size: 11.5pt;
+      font-weight: 800;
+      color: #0F172A;
+      margin-top: 2px;
+    }
+
+    .meta-sub {
+      font-size: 8.5pt;
+      color: #475569;
+      margin-top: 2px;
+    }
+
+    .cover-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .cover-kpi-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-top: 3px solid #047857;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .toc-box {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 14px 18px;
+    }
+
+    .toc-heading {
+      font-size: 8pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #475569;
+      margin: 0 0 10px 0;
+    }
+
+    .toc-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 5px 0;
+      border-bottom: 1px dashed #E2E8F0;
+    }
+
+    .toc-row:last-child {
+      border-bottom: none;
+    }
+
+    .toc-num {
+      font-size: 8.5pt;
+      font-weight: 900;
+      color: #047857;
+      width: 20px;
+      flex-shrink: 0;
+    }
+
+    .toc-title {
+      font-size: 8.8pt;
+      font-weight: 800;
+      color: #0F172A;
+    }
+
+    .toc-desc {
+      font-size: 7.6pt;
+      color: #64748B;
+      margin-left: 4px;
+    }
+
+    .cover-footer {
+      border-top: 1px solid #E2E8F0;
+      padding-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 7.5pt;
+      color: #64748B;
+    }
+
+    /* Section Header Bar */
+    .section-header {
+      border-bottom: 2px solid #047857;
+      padding-bottom: 7px;
+      margin-bottom: 14px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    .section-kicker {
+      font-size: 7.2pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #047857;
+    }
+
+    .section-h2 {
+      font-size: 14pt;
+      font-weight: 900;
+      color: #0F172A;
+      margin: 1px 0 0 0;
+      letter-spacing: -0.3px;
+    }
+
+    .section-lead {
+      font-size: 8.2pt;
+      color: #64748B;
+      margin: 3px 0 0 0;
+    }
+
+    .sub-heading {
+      font-size: 9.5pt;
+      font-weight: 800;
+      color: #0F172A;
+      margin: 14px 0 6px 0;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #E2E8F0;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    /* Scorecard Banner */
+    .scorecard-banner {
+      background: linear-gradient(135deg, #047857 0%, #065F46 100%);
+      color: #FFFFFF;
+      border-radius: 12px;
+      padding: 15px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .score-pill {
+      font-size: 28pt;
+      font-weight: 900;
+      line-height: 1;
+      background: rgba(255, 255, 255, 0.18);
+      padding: 8px 14px;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+
+    /* Grids & Atomic Cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-card,
+    .chart-card,
+    .tier-card,
+    .spotlight-card,
+    .briefing-box,
+    .action-card,
+    .notes-box,
+    .signoff-box,
+    .roster-card {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .kpi-card {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .kpi-label {
+      font-size: 7pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #64748B;
+    }
+
+    .kpi-val {
+      font-size: 14.5pt;
+      font-weight: 900;
+      color: #0F172A;
+      margin-top: 2px;
+      line-height: 1.15;
+    }
+
+    .kpi-sub {
+      font-size: 7.4pt;
+      color: #64748B;
+      margin-top: 3px;
+    }
+
+    .briefing-box {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-left: 4px solid #047857;
+      border-radius: 10px;
+      padding: 13px 16px;
+      margin-bottom: 14px;
+    }
+
+    .briefing-title {
+      font-size: 9.5pt;
+      font-weight: 800;
+      color: #0F172A;
+      margin: 0 0 7px 0;
+    }
+
+    .briefing-text {
+      font-size: 8.8pt;
+      color: #334155;
+      line-height: 1.55;
+    }
+
+    .alert-banner-warn {
+      background: #FFFBEB;
+      border: 1px solid #FCD34D;
+      border-left: 4px solid #D97706;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 8.2pt;
+      color: #92400E;
+      margin-bottom: 12px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .spotlight-card {
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #FFFFFF;
+    }
+
+    .spotlight-pos {
+      border-left: 4px solid #10B981;
+    }
+
+    .spotlight-neg {
+      border-left: 4px solid #EF4444;
+    }
+
+    .chart-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 11px 13px;
+      margin-bottom: 12px;
+    }
+
+    .chart-title {
+      font-size: 9pt;
+      font-weight: 800;
+      color: #0F172A;
+      margin: 0 0 2px 0;
+    }
+
+    .chart-sub {
+      font-size: 7.4pt;
+      color: #64748B;
+      margin: 0 0 8px 0;
+    }
+
+    /* Tables with Automatic Multi-Page Header Repetition */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 12px;
+      font-size: 8pt;
+    }
+
+    thead {
+      display: table-header-group;
+    }
+
+    tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    th {
+      background: #F1F5F9;
+      color: #475569;
+      font-weight: 800;
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1.5px solid #CBD5E1;
+      text-transform: uppercase;
+      font-size: 6.8pt;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #E2E8F0;
+      color: #1E293B;
+      vertical-align: middle;
+    }
+
+    tbody tr:nth-child(even) td {
+      background: #F8FAFC;
+    }
+
+    .total-row td {
+      background: #ECFDF5 !important;
+      border-top: 1.5px solid #047857;
+      font-weight: 800;
+      color: #065F46;
+    }
+
+    /* Badges & Chips */
+    .delta-pos { color: #059669; font-weight: 800; }
+    .delta-neg { color: #DC2626; font-weight: 800; }
+    .delta-flat { color: #64748B; font-weight: 700; }
+
+    .tier-elite, .tier-mid, .tier-low, .tier-critical {
+      display: inline-block;
+      padding: 1.5px 6px;
+      border-radius: 99px;
+      font-size: 6.6pt;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .tier-elite { background: #DCFCE7; color: #047857; }
+    .tier-mid { background: #DBEAFE; color: #1D4ED8; }
+    .tier-low { background: #F1F5F9; color: #475569; }
+    .tier-critical { background: #FEE2E2; color: #DC2626; }
+
+    .rank-up, .rank-down, .rank-new, .rank-flat {
+      display: inline-block;
+      font-size: 6.4pt;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 4px;
+      margin-left: 3px;
+    }
+    .rank-up { background: #DCFCE7; color: #059669; }
+    .rank-down { background: #FEE2E2; color: #DC2626; }
+    .rank-new { background: #DBEAFE; color: #2563EB; }
+    .rank-flat { color: #94A3B8; }
+
+    .chip-gold, .chip-pos, .chip-warn, .chip-danger {
+      display: inline-block;
+      font-size: 6.4pt;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 99px;
+      margin: 1px 2px 1px 0;
+      white-space: nowrap;
+    }
+    .chip-gold { background: #FEF3C7; color: #B45309; }
+    .chip-pos { background: #DCFCE7; color: #047857; }
+    .chip-warn { background: #FEF3C7; color: #D97706; }
+    .chip-danger { background: #FEE2E2; color: #DC2626; }
+
+    /* Action Plan Cards */
+    .action-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-left: 4px solid #047857;
+      border-radius: 10px;
+      padding: 11px 14px;
+      margin-bottom: 10px;
+    }
+
+    .action-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .impact-HIGH { background: #FEE2E2; color: #991B1B; padding: 2px 7px; border-radius: 4px; font-size: 6.8pt; font-weight: 800; }
+    .impact-MEDIUM { background: #FEF3C7; color: #92400E; padding: 2px 7px; border-radius: 4px; font-size: 6.8pt; font-weight: 800; }
+    .impact-LOW { background: #E0F2FE; color: #0369A1; padding: 2px 7px; border-radius: 4px; font-size: 6.8pt; font-weight: 800; }
+
+    .est-pill {
+      background: #DCFCE7;
+      color: #166534;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 6.8pt;
+      font-weight: 800;
+    }
+
+    .action-steps {
+      list-style: none;
+      padding: 0;
+      margin: 6px 0 0 0;
+      font-size: 8pt;
+      color: #334155;
+    }
+
+    .action-steps li {
+      position: relative;
+      padding-left: 14px;
+      margin-bottom: 3px;
+    }
+
+    .action-steps li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      color: #059669;
+      font-weight: 900;
+    }
+
+    .notes-box {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 12px 15px;
+      margin-bottom: 12px;
+    }
+
+    .signoff-box {
+      border-top: 1.5px solid #CBD5E1;
+      padding-top: 14px;
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .sig-line {
+      border-bottom: 1px solid #94A3B8;
+      height: 26px;
+      margin-bottom: 5px;
+    }
+
+    .roster-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .roster-card {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 7.8pt;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =================================================================== -->
+  <!-- PAGE 1: COVER & EXECUTIVE DOSSIER                                   -->
+  <!-- =================================================================== -->
+  <div class="cover-page">
+    <div>
+      <div class="brand-bar">
+        <div>
+          <div class="brand-name">{{brandName}}</div>
+          <div class="brand-tagline">{{brandTagline}}</div>
+        </div>
+        <div style="text-align:right;font-size:8pt;color:#64748B;">
+          <div style="font-weight:800;color:#0F172A;">{{data.meta.cadenceShortLabel}} Edition</div>
+          <div>{{data.meta.location}}</div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:24px;">
+        <div class="cover-eyebrow">{{cadenceEyebrow}}</div>
+        <h1 class="cover-title">{{reportTitle}}</h1>
+        <p class="cover-subtitle">{{reportSubtitle}}</p>
+      </div>
+
+      <div class="meta-dossier">
+        <div>
+          <div class="meta-label">Ranch Facility</div>
+          <div class="meta-value">{{brandName}}</div>
+          <div class="meta-sub">{{data.meta.location}} &bull; {{data.herd.livingTotal}} Living Herd ({{data.milk.milkedCowsCount}} Milked)</div>
+        </div>
+        <div>
+          <div class="meta-label">Reporting Period</div>
+          <div class="meta-value">{{data.meta.periodLabel}}</div>
+          <div class="meta-sub">{{data.meta.comparisonLabel}}</div>
+        </div>
+        <div>
+          <div class="meta-label">Prepared By</div>
+          <div class="meta-value" style="font-size:10pt;">{{preparedByName}}</div>
+          <div class="meta-sub">{{preparedByRole}}</div>
+        </div>
+        <div>
+          <div class="meta-label">Generated On</div>
+          <div class="meta-value" style="font-size:10pt;">{{generatedAtEat}}</div>
+          <div class="meta-sub">Targets: {{formatNum data.milk.targetLiters}} L ranch / {{data.benchmarks.eliteThreshold}} L+ Elite</div>
+        </div>
+      </div>
+
+      <div class="cover-kpi-grid">
+        <div class="cover-kpi-card">
+          <div class="kpi-label">Total Milk Output</div>
+          <div class="kpi-val">{{formatNum data.milk.totalLiters}} L</div>
+          <div class="kpi-sub">
+            <span class="{{deltaClass data.milk.litersDeltaAbs}}">{{signedLiters data.milk.litersDeltaAbs}}</span>
+            &bull; {{data.milk.targetAttainmentPct}}% of target
+          </div>
+        </div>
+
+        {{#if hasFinancesSection}}
+        <div class="cover-kpi-card">
+          <div class="kpi-label">Net Profit ({{currency}})</div>
+          <div class="kpi-val">{{formatMoney data.finances.netProfit currency}}</div>
+          <div class="kpi-sub">Revenue {{formatMoney data.finances.totalIncome currency}} &bull; Margin {{data.finances.profitMarginPct}}%</div>
+        </div>
+        {{else}}
+        <div class="cover-kpi-card">
+          <div class="kpi-label">Daily Cow Efficiency</div>
+          <div class="kpi-val">{{data.milk.avgLitersPerCowPerDay}} L/cow/d</div>
+          <div class="kpi-sub">Ranch daily average: {{data.milk.avgDailyLiters}} L/day</div>
+        </div>
+        {{/if}}
+
+        <div class="cover-kpi-card">
+          <div class="kpi-label">Elite Tier ({{data.benchmarks.eliteThreshold}} L+)</div>
+          <div class="kpi-val">{{eliteCount}} Cows</div>
+          <div class="kpi-sub">Top 4 Share: {{data.milk.diagnostics.top4SharePct}}% ({{formatNum data.milk.diagnostics.top4Liters}} L)</div>
+        </div>
+
+        <div class="cover-kpi-card">
+          <div class="kpi-label">Watchlist Items</div>
+          <div class="kpi-val">{{watchlistTotal}}</div>
+          <div class="kpi-sub">{{data.herd.overdueEvents.length}} breeding &bull; {{data.inventory.criticalCount}} critical stock</div>
+        </div>
+      </div>
+
+      <div class="toc-box">
+        <div class="toc-heading">Contents of This Report</div>
+        {{#each tocItems}}
+        <div class="toc-row">
+          <span class="toc-num">{{this.number}}</span>
+          <div>
+            <span class="toc-title">{{this.title}}</span>
+            <span class="toc-desc">&mdash; {{this.description}}</span>
+          </div>
+        </div>
+        {{/each}}
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- SECTION 1: RANCH HEALTH SCORECARD & EXECUTIVE BRIEFING              -->
+  <!-- =================================================================== -->
+  <div class="report-section">
+    <div class="section-header">
+      <div class="section-kicker">{{brandName}} &bull; {{data.meta.periodLabel}}</div>
+      <h2 class="section-h2">Ranch Health Scorecard &amp; Executive Briefing</h2>
+      <p class="section-lead">{{data.meta.comparisonLabel}}</p>
+    </div>
+
+    <div class="scorecard-banner">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div class="score-pill">{{scorecard.targetPct}}%</div>
+        <div>
+          <div style="font-size:7.5pt;text-transform:uppercase;letter-spacing:0.8px;opacity:0.88;font-weight:700;">
+            Target Attainment &mdash; {{scorecard.statusLabel}}
+          </div>
+          <div style="font-size:13pt;font-weight:900;margin-top:2px;">
+            {{formatNum data.milk.totalLiters}} L Produced vs. {{formatNum data.milk.targetLiters}} L Goal
+          </div>
+          <div style="font-size:8pt;opacity:0.9;margin-top:2px;">{{scorecard.headlineDeltaText}}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Milk vs. Target</div>
+        <div class="kpi-val">{{formatNum data.milk.totalLiters}} L</div>
+        {{{targetProgressBar data.milk.targetAttainmentPct}}}
+        <div class="kpi-sub">
+          Prior: {{formatNum data.milk.prevTotalLiters}} L &bull; {{data.meta.peakLabel}}:
+          {{#if data.milk.diagnostics.peakLiters}}{{formatNum data.milk.diagnostics.peakLiters}} L{{else}}&mdash;{{/if}}
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">Herd Movement Direction</div>
+        <div class="kpi-val" style="font-size:12pt;margin-bottom:4px;">
+          <span class="delta-pos">{{data.milk.diagnostics.cowsUp}} up</span> &bull;
+          <span class="delta-neg">{{data.milk.diagnostics.cowsDown}} down</span>
+        </div>
+        {{{herdDirectionBar data.milk.diagnostics.cowsUp data.milk.diagnostics.cowsFlat data.milk.diagnostics.cowsDown}}}
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">Top 4 Backbone Contribution</div>
+        <div class="kpi-val">{{data.milk.diagnostics.top4SharePct}}%</div>
+        <div class="kpi-sub">
+          {{formatNum data.milk.diagnostics.top4Liters}} L combined
+          (<span class="{{deltaClass data.milk.diagnostics.top4DeltaLiters}}">{{signedLiters data.milk.diagnostics.top4DeltaLiters}}</span>)
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">Milk Utilization &amp; Spillage</div>
+        <div class="kpi-val">{{formatNum data.milk.soldMilkLiters}} L Sold</div>
+        <div class="kpi-sub">
+          Retained / Unsold: {{formatNum data.milk.retainedOrVarianceLiters}} L
+          {{#if (gt data.milk.spillageSessionsTotal 0)}}&bull; {{data.milk.spillageSessionsTotal}} spillage logs{{/if}}
+        </div>
+      </div>
+    </div>
+
+    {{#if data.milk.diagnostics.maskingAlert.isMasked}}
+    <div class="alert-banner-warn">
+      <strong>Outlier Masking Notice:</strong> {{data.milk.diagnostics.maskingAlert.message}}
+    </div>
+    {{/if}}
+
+    {{#if (and sections.includeAiInsights ai)}}
+    <div class="briefing-box">
+      <div class="briefing-title">Executive Briefing</div>
+      <div class="briefing-text">{{{paragraphsHtml ai.executiveSummary}}}</div>
+    </div>
+    {{else}}
+    <div class="briefing-box">
+      <div class="briefing-title">Period Overview</div>
+      <div class="briefing-text">{{data.milk.narrative.headline}}</div>
+    </div>
+    {{/if}}
+
+    {{#if (or data.milk.diagnostics.moverOfThePeriod data.milk.diagnostics.biggestDropCow)}}
+    <div class="grid-2">
+      {{#if data.milk.diagnostics.moverOfThePeriod}}
+      <div class="spotlight-card spotlight-pos">
+        <div class="kpi-label" style="color:#059669;">Biggest Gain</div>
+        <div style="font-size:11pt;font-weight:800;margin-top:2px;">
+          {{data.milk.diagnostics.moverOfThePeriod.name}}
+          (<span class="delta-pos">{{signedLiters data.milk.diagnostics.moverOfThePeriod.deltaLiters}}</span>)
+        </div>
+        <div class="kpi-sub">
+          {{#if data.milk.diagnostics.moverOfThePeriod.rankFrom}}
+            Rank #{{data.milk.diagnostics.moverOfThePeriod.rankFrom}} &rarr; #{{data.milk.diagnostics.moverOfThePeriod.rankTo}}
+          {{else}}
+            Ranked #{{data.milk.diagnostics.moverOfThePeriod.rankTo}}
+          {{/if}}
+          &bull; {{data.milk.diagnostics.moverOfThePeriod.totalLiters}} L total
+        </div>
+      </div>
+      {{/if}}
+
+      {{#if data.milk.diagnostics.biggestDropCow}}
+      <div class="spotlight-card spotlight-neg">
+        <div class="kpi-label" style="color:#DC2626;">Largest Pullback</div>
+        <div style="font-size:11pt;font-weight:800;margin-top:2px;">
+          {{data.milk.diagnostics.biggestDropCow.name}}
+          (<span class="delta-neg">{{signedLiters data.milk.diagnostics.biggestDropCow.deltaLiters}}</span>)
+        </div>
+        <div class="kpi-sub">
+          {{data.milk.diagnostics.biggestDropCow.prevLiters}} L &rarr; {{data.milk.diagnostics.biggestDropCow.totalLiters}} L
+        </div>
+      </div>
+      {{/if}}
+    </div>
+    {{/if}}
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- SECTION 2: RANKED COW MILK LEADERBOARD (AUTO-CHUNKED)               -->
+  <!-- =================================================================== -->
+  {{#if sections.includeMilkLeaderboard}}
+  {{#if leaderboardPages.length}}
+    {{#each leaderboardPages}}
+    <div class="report-section">
+      <div class="section-header">
+        <div class="section-kicker">{{../brandName}} &bull; Milk Production</div>
+        <h2 class="section-h2">
+          Ranked Cow Milk Leaderboard
+          {{#if (gt this.totalParts 1)}}(Part {{this.pageIndex}} of {{this.totalParts}}){{/if}}
+        </h2>
+        <p class="section-lead">{{../data.meta.periodLabel}} &bull; {{../data.meta.varianceColumnLabel}}</p>
+      </div>
+
+      {{#if this.isFirst}}
+      <div class="grid-3">
+        {{#each ../data.milk.tierSummaries}}
+        <div class="kpi-card tier-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="kpi-label">{{this.label}}</span>
+            <span style="font-size:6.8pt;font-weight:700;color:#64748B;">{{this.thresholdLabel}}</span>
+          </div>
+          <div class="kpi-val" style="font-size:12.5pt;">{{this.cowCount}} cows &bull; {{formatNum this.totalLiters}} L</div>
+          <div class="kpi-sub">{{this.sharePct}}% share &bull; Net <span class="{{deltaClass this.netDeltaLiters}}">{{signedLiters this.netDeltaLiters}}</span></div>
+        </div>
+        {{/each}}
+      </div>
+
+      <div class="chart-card" style="padding:9px 12px;">
+        <div class="kpi-label" style="margin-bottom:4px;">Milk Share by Performance Tier</div>
+        {{{tierShareBar ../data.milk.tierSummaries}}}
+      </div>
+      {{/if}}
+
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Cow</th>
+            <th>Tier</th>
+            <th>Output</th>
+            <th>Prior</th>
+            <th>{{../data.meta.varianceColumnLabel}}</th>
+            <th>Avg / Day</th>
+            <th>Signals</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each this.rows}}
+          <tr>
+            <td><strong>#{{this.rank}}</strong> {{{rankMoveHtml this}}}</td>
+            <td><strong>{{this.name}}</strong>{{#if this.tagNumber}} <span style="color:#64748B;">(#{{this.tagNumber}})</span>{{/if}}</td>
+            <td><span class="{{tierClass this.tier this.isCriticalLow}}">{{tierLabel this.tier this.isCriticalLow}}</span></td>
+            <td><strong>{{this.totalLiters}} L</strong></td>
+            <td>{{#if (gt this.prevTotalLiters 0)}}{{this.prevTotalLiters}} L{{else}}&mdash;{{/if}}</td>
+            <td><span class="{{deltaClass this.deltaLiters}}">{{signedLiters this.deltaLiters}}</span></td>
+            <td>{{this.avgDailyLiters}} L/d</td>
+            <td>{{{cowSignalsHtml this}}}</td>
+          </tr>
+          {{/each}}
+          {{#if this.isLast}}
+          <tr class="total-row">
+            <td colspan="3">RANCH TOTAL ({{../data.milk.milkedCowsCount}} Cows)</td>
+            <td>{{formatNum ../data.milk.totalLiters}} L</td>
+            <td>{{formatNum ../data.milk.prevTotalLiters}} L</td>
+            <td>{{signedLiters ../data.milk.litersDeltaAbs}}</td>
+            <td>{{../data.milk.avgDailyLiters}} L/d</td>
+            <td></td>
+          </tr>
+          {{/if}}
+        </tbody>
+      </table>
+    </div>
+    {{/each}}
+  {{else}}
+  <div class="report-section">
+    <div class="section-header">
+      <div class="section-kicker">{{brandName}} &bull; Milk Production</div>
+      <h2 class="section-h2">Ranked Cow Milk Leaderboard</h2>
+      <p class="section-lead">{{data.meta.periodLabel}}</p>
+    </div>
+    <div class="notes-box" style="text-align:center;color:#64748B;">
+      No cow milking sessions were recorded during {{data.meta.periodLabel}}.
+    </div>
+  </div>
+  {{/if}}
+  {{/if}}
+
+  <!-- =================================================================== -->
+  <!-- SECTION 3: VISUAL PRODUCTION DIAGNOSTICS & ROSTER CHANGES           -->
+  <!-- =================================================================== -->
+  {{#if sections.includeVisualDiagnostics}}
+  <div class="report-section">
+    <div class="section-header">
+      <div class="section-kicker">{{brandName}} &bull; Production Diagnostics</div>
+      <h2 class="section-h2">Visual Yield Analysis &amp; Milking Roster Changes</h2>
+      <p class="section-lead">Threshold performance, period shifts, and session trajectory</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-card" style="margin-bottom:0;">
+        <div class="chart-title">Cow Yields vs. Tier Targets</div>
+        <div class="chart-sub">Bars colored by tier; dashed lines mark Mid-Range &amp; Elite goals</div>
+        {{{cowThresholdBulletHtml chartCows data.benchmarks.eliteThreshold data.benchmarks.midThreshold omittedChartCowCount}}}
+      </div>
+
+      <div class="chart-card" style="margin-bottom:0;">
+        <div class="chart-title">Gains vs. Drops by Cow</div>
+        <div class="chart-sub">{{data.meta.varianceColumnLabel}} &mdash; highlights masking vs. herd-wide trends</div>
+        {{{divergingChangeHtml data.milk.cowLeaderboard}}}
+      </div>
+    </div>
+
+    <div class="chart-card" style="margin-top:12px;">
+      <div class="chart-title">Milk Production &amp; Session Trend</div>
+      <div class="chart-sub">Morning, Mid-day, and Evening liters against ranch target</div>
+      {{{milkTrendSvg data.milk.series dailyTargetValue data.meta.daysSpan}}}
+    </div>
+
+    {{#if (and sections.includeAiInsights ai ai.productionForensics)}}
+    <div class="briefing-box">
+      <div class="briefing-title">Production Analysis</div>
+      <div class="briefing-text">{{{paragraphsHtml ai.productionForensics}}}</div>
+    </div>
+    {{/if}}
+
+    {{#if data.milk.rosterChanges.length}}
+    <div class="sub-heading">Active Milking Roster Changes</div>
+    <div class="roster-grid">
+      {{#each data.milk.rosterChanges}}
+      <div class="roster-card">
+        <strong>{{this.name}}</strong>{{#if this.tagNumber}} (#{{this.tagNumber}}){{/if}}
+        &mdash; <span style="color:#475569;">{{this.statusLabel}}</span>
+        <div style="font-size:7.2pt;color:#64748B;margin-top:2px;">
+          {{#if (eq this.changeType "EXITED_BOARD")}}
+            Prior {{this.prevLiters}} L &rarr; 0 L
+          {{else}}
+            Logged {{this.currentLiters}} L this period
+          {{/if}}
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+  </div>
+  {{/if}}
+
+  <!-- =================================================================== -->
+  <!-- SECTION 4: FINANCIAL PERFORMANCE & UNIT ECONOMICS                   -->
+  <!-- =================================================================== -->
+  {{#if hasFinancesSection}}
+  <div class="report-section">
+    <div class="section-header">
+      <div class="section-kicker">{{brandName}} &bull; Financial Performance</div>
+      <h2 class="section-h2">Revenue, Operating Costs &amp; Milk Unit Economics</h2>
+      <p class="section-lead">{{data.meta.periodLabel}} ({{currency}})</p>
+    </div>
+
+    <div class="grid-4">
+      <div class="kpi-card">
+        <div class="kpi-label">Gross Revenue</div>
+        <div class="kpi-val" style="font-size:12pt;">{{formatMoney data.finances.totalIncome currency}}</div>
+        <div class="kpi-sub">Prior: {{formatMoney data.finances.prevIncome currency}}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Operating Expenses</div>
+        <div class="kpi-val" style="font-size:12pt;">{{formatMoney data.finances.totalExpenses currency}}</div>
+        <div class="kpi-sub">Prior: {{formatMoney data.finances.prevExpenses currency}}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Net Profit</div>
+        <div class="kpi-val" style="font-size:12pt;color:{{#if (gte data.finances.netProfit 0)}}#059669{{else}}#DC2626{{/if}};">
+          {{formatMoney data.finances.netProfit currency}}
+        </div>
+        <div class="kpi-sub">Margin: {{data.finances.profitMarginPct}}%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Cost per Liter</div>
+        <div class="kpi-val" style="font-size:12pt;">
+          {{#if data.finances.unitEconomics.costPerLiterProduced}}{{currency}} {{data.finances.unitEconomics.costPerLiterProduced}}{{else}}&mdash;{{/if}}
+        </div>
+        <div class="kpi-sub">
+          {{#if data.finances.unitEconomics.realizedMilkPricePerLiter}}Sold @ {{currency}} {{data.finances.unitEconomics.realizedMilkPricePerLiter}}/L{{else}}Unit cost{{/if}}
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-title">Cash Flow &amp; Net Profit Trajectory</div>
+      <div class="chart-sub">Income vs. operating expenses across {{data.meta.periodLabel}}</div>
+      {{{cashFlowSvg data.finances.cashFlowSeries}}}
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-card" style="margin-bottom:0;">
+        <div class="chart-title">Milk Unit Economics (Per Liter)</div>
+        <div class="chart-sub">Realized selling price vs. operating cost per liter produced</div>
+        {{{unitEconomicsHtml data.finances.unitEconomics currency}}}
+      </div>
+
+      <div class="chart-card" style="margin-bottom:0;">
+        <div class="chart-title">Top Buyers &amp; Channels</div>
+        <div class="chart-sub">Revenue concentration in this period</div>
+        {{#if data.finances.topBuyers.length}}
+        <table style="margin-bottom:0;">
+          <thead>
+            <tr>
+              <th>Buyer</th>
+              <th>Sales</th>
+              <th>Revenue</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each data.finances.topBuyers}}
+            <tr>
+              <td><strong>{{this.buyerName}}</strong></td>
+              <td>{{this.count}}</td>
+              <td><strong>{{formatMoney this.totalAmount ../currency}}</strong></td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+        {{else}}
+        <div style="font-size:8pt;color:#64748B;">No sales recorded in this period.</div>
+        {{/if}}
+      </div>
+    </div>
+
+    {{#if data.finances.expenseByCategory.length}}
+    <div class="sub-heading">Expense Breakdown by Category</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Amount</th>
+          <th>Share of Expenses</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each data.finances.expenseByCategory}}
+        <tr>
+          <td><strong>{{this.label}}</strong></td>
+          <td>{{formatMoney this.amount ../currency}}</td>
+          <td>{{this.sharePct}}%</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{/if}}
+
+    {{#if (and sections.includeAiInsights ai ai.financialAndStockNote)}}
+    <div class="briefing-box">
+      <div class="briefing-title">Financial &amp; Stock Review</div>
+      <div class="briefing-text">{{{paragraphsHtml ai.financialAndStockNote}}}</div>
+    </div>
+    {{/if}}
+  </div>
+  {{/if}}
+
+  <!-- =================================================================== -->
+  <!-- SECTION 5: HERD HEALTH, CALVING FORECAST & FEED STOCK RUNWAY        -->
+  <!-- =================================================================== -->
+  {{#if sections.includeHerdAndStock}}
+  <div class="report-section">
+    <div class="section-header">
+      <div class="section-kicker">{{brandName}} &bull; Herd &amp; Inventory Readiness</div>
+      <h2 class="section-h2">Herd Health, Calving Forecast &amp; Feed Stock Runway</h2>
+      <p class="section-lead">Livestock status, 6-month calving pipeline, and 30-day stock consumption</p>
+    </div>
+
+    <div class="grid-4">
+      <div class="kpi-card">
+        <div class="kpi-label">Living Herd</div>
+        <div class="kpi-val">{{data.herd.livingTotal}}</div>
+        <div class="kpi-sub">{{data.herd.active}} healthy &bull; {{data.herd.sick}} sick</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Herd Changes</div>
+        <div class="kpi-val">+{{data.herd.periodAdditions}} / -{{data.herd.periodSales}}</div>
+        <div class="kpi-sub">{{data.herd.mortalityRatePct}}% mortality</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Pregnancies</div>
+        <div class="kpi-val">{{data.herd.pendingPregnanciesCount}}</div>
+        <div class="kpi-sub">{{data.herd.overdueEvents.length}} overdue checks</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Health Care Logs</div>
+        <div class="kpi-val">{{data.herd.healthSummary.treatments}}</div>
+        <div class="kpi-sub">{{data.herd.healthSummary.vaccinations}} vaccinations &bull; {{data.herd.healthSummary.checkups}} checks</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-card" style="margin-bottom:0;">
+        <div class="chart-title">6-Month Calving &amp; Check Forecast</div>
+        <div class="chart-sub">Plan maternity pens and steaming-up rations</div>
+        {{{calvingForecastSvg data.herd.calvingForecast}}}
+      </div>
+
+      <div class="chart-card" style="margin-bottom:0;">
+        <div class="chart-title">Herd Age &amp; Replacement Pipeline</div>
+        <div class="chart-sub">Active livestock distribution by age group</div>
+        {{{ageCohortBarsHtml data.herd.ageCohorts}}}
+      </div>
+    </div>
+
+    {{#if data.herd.repeatTreatedAnimals.length}}
+    <div class="sub-heading">Repeat-Treated Animals (Last 90 Days)</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Animal</th>
+          <th>Species</th>
+          <th>Treatments</th>
+          <th>Latest Condition</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each data.herd.repeatTreatedAnimals}}
+        <tr>
+          <td><strong>{{this.name}}</strong>{{#if this.tagNumber}} (#{{this.tagNumber}}){{/if}}</td>
+          <td>{{this.species}}</td>
+          <td><span class="tier-critical">{{this.count}} treatments</span></td>
+          <td>{{this.lastReason}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{/if}}
+
+    {{#if inventoryPages.length}}
+      {{#each inventoryPages}}
+      <div class="{{#unless this.isFirst}}report-section{{/unless}}">
+        <div class="sub-heading">
+          Feed &amp; Supplies 30-Day Runway
+          {{#if (gt this.totalParts 1)}}(Part {{this.pageIndex}} of {{this.totalParts}}){{/if}}
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Category</th>
+              <th>In Stock</th>
+              <th>Daily Use</th>
+              <th>30-Day Runway</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each this.rows}}
+            <tr>
+              <td><strong>{{this.name}}</strong></td>
+              <td>{{this.category}}</td>
+              <td>{{this.quantity}} {{this.unit}}</td>
+              <td>{{#if (gt this.dailyBurnRate 0)}}{{this.dailyBurnRate}} {{this.unit}}/d{{else}}&mdash;{{/if}}</td>
+              <td>
+                <div style="font-weight:700;font-size:7.6pt;margin-bottom:2px;">
+                  {{#if this.estimatedDaysLeft}}{{this.estimatedDaysLeft}} days{{else}}No 30d draw{{/if}}
+                </div>
+                {{{runwayGaugeBar this.estimatedDaysLeft this.status}}}
+              </td>
+              <td>
+                {{#if (eq this.status "CRITICAL")}}
+                  <span class="tier-critical">Restock Now</span>
+                {{else if (eq this.status "REORDER_SOON")}}
+                  <span class="chip-warn">Reorder (&lt;14d)</span>
+                {{else}}
+                  <span class="tier-elite">Healthy</span>
+                {{/if}}
+              </td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+      {{/each}}
+    {{/if}}
+  </div>
+  {{/if}}
+
+  <!-- =================================================================== -->
+  <!-- SECTION 6: PRIORITY ACTION PLAN                                     -->
+  <!-- =================================================================== -->
+  {{#if (and sections.includeAiInsights ai ai.actionPlan.length)}}
+  <div class="report-section">
+    <div class="section-header">
+      <div class="section-kicker">{{brandName}} &bull; Management Review</div>
+      <h2 class="section-h2">Priority Action Plan</h2>
+      <p class="section-lead">Next-period operational priorities for {{data.meta.periodLabel}}</p>
+    </div>
+
+    {{#each ai.actionPlan}}
+    <div class="action-card">
+      <div class="action-top" style="flex-wrap:wrap;">
+        <div style="display:inline-flex;align-items:center;gap:6px;">
+          <span class="impact-{{this.impactLevel}}">{{this.impactLevel}} IMPACT</span>
+          <span style="font-size:7.2pt;font-weight:700;color:#64748B;text-transform:uppercase;">{{formatCategory this.category}}</span>
+        </div>
+        <span class="est-pill">{{this.estimatedImpact}}</span>
+      </div>
+      <div style="font-size:10pt;font-weight:800;color:#0F172A;margin-bottom:3px;">{{this.title}}</div>
+      <div style="font-size:7.6pt;color:#64748B;margin-bottom:5px;">Responsible Lead: <strong style="color:#0F172A;">{{this.owner}}</strong></div>
+      <div style="font-size:8.2pt;color:#334155;line-height:1.45;">{{this.description}}</div>
+      <ul class="action-steps">
+        {{#each this.actionSteps}}
+        <li>{{this}}</li>
+        {{/each}}
+      </ul>
+    </div>
+    {{/each}}
+  </div>
+  {{/if}}
+
+  <!-- =================================================================== -->
+  <!-- SECTION 7: SAVED MANAGEMENT COMMENTARY & ADMINISTRATIVE SIGN-OFF    -->
+  <!-- =================================================================== -->
+  {{#if sections.includeManagementNotes}}
+  <div class="report-section">
+    <div class="section-header">
+      <div class="section-kicker">{{brandName}} &bull; Administrative Verification</div>
+      <h2 class="section-h2">Management Commentary &amp; Sign-Off</h2>
+      <p class="section-lead">Official ranch notes and leadership review for {{data.meta.periodLabel}}</p>
+    </div>
+
+    <div class="notes-box">
+      {{#if hasSavedNotes}}
+        {{#if data.managementNote.observations}}
+        <div style="margin-bottom:10px;">
+          <div class="kpi-label" style="margin-bottom:3px;">Observations &amp; Field Notes</div>
+          <div style="font-size:8.4pt;color:#1E293B;white-space:pre-wrap;line-height:1.5;">{{data.managementNote.observations}}</div>
+        </div>
+        {{/if}}
+        {{#if data.managementNote.recommendations}}
+        <div>
+          <div class="kpi-label" style="margin-bottom:3px;">Caretaker Action Items</div>
+          <div style="font-size:8.4pt;color:#1E293B;white-space:pre-wrap;line-height:1.5;">{{data.managementNote.recommendations}}</div>
+        </div>
+        {{/if}}
+        {{#if data.managementNote.updatedByName}}
+        <div style="font-size:7.2pt;color:#64748B;margin-top:8px;">
+          Recorded by {{data.managementNote.updatedByName}}
+        </div>
+        {{/if}}
+      {{else}}
+        <div style="font-size:8.2pt;color:#64748B;">
+          No manual management commentary was saved for {{data.meta.periodLabel}}. Notes can be recorded from the Milk Report tab in the dashboard.
+        </div>
+      {{/if}}
+    </div>
+
+    <div class="signoff-box">
+      <div>
+        <div class="sig-line"></div>
+        <div style="font-size:8pt;font-weight:800;color:#0F172A;">Ranch Manager / Lead Caretaker</div>
+        <div style="font-size:7.2pt;color:#64748B;">Signature &amp; Date</div>
+      </div>
+      <div>
+        <div class="sig-line"></div>
+        <div style="font-size:8pt;font-weight:800;color:#0F172A;">Director / Owner Review</div>
+        <div style="font-size:7.2pt;color:#64748B;">Signature &amp; Date</div>
+      </div>
+    </div>
+  </div>
+  {{/if}}
+
+</body>
+</html>

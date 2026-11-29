@@ -7,7 +7,7 @@ import {
   DollarSign,
   Package,
   Download,
-  Printer,
+  FileText,
   FileSpreadsheet,
   SlidersHorizontal,
   MoreHorizontal,
@@ -25,6 +25,7 @@ import { CattleIcon } from "../ui/AnimalIcon";
 import { APP_BRAND_NAME } from "@/lib/branding";
 import CadenceFilterBar, { type AnalyticsSectionOption } from "./CadenceFilterBar";
 import MilkBenchmarksModal from "./MilkBenchmarksModal";
+import GenerateReportSheet from "./GenerateReportSheet";
 import { formatMoney, formatSignedLiters } from "./DeltaBadge";
 import OverviewTab from "./tabs/OverviewTab";
 import ProductionReportTab from "./tabs/ProductionReportTab";
@@ -76,6 +77,7 @@ export default function ClientAnalyticsHub({
   );
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isBenchmarksOpen, setIsBenchmarksOpen] = useState(false);
+  const [isGenerateReportOpen, setIsGenerateReportOpen] = useState(false);
   const [isMobileOptionsOpen, setIsMobileOptionsOpen] = useState(false);
   const [isSectionSheetOpen, setIsSectionSheetOpen] = useState(false);
   const [isPeriodSheetOpen, setIsPeriodSheetOpen] = useState(false);
@@ -232,19 +234,19 @@ export default function ClientAnalyticsHub({
             <button
               type="button"
               className={styles.actionBtnSecondary}
-              onClick={() => window.print()}
-              title="Print or Save Report Summary"
-            >
-              <Printer size={16} />
-              <span>Print</span>
-            </button>
-            <button
-              type="button"
-              className={styles.actionBtnPrimary}
               onClick={() => setIsExportOpen(true)}
             >
               <Download size={16} />
               <span>Export CSV</span>
+            </button>
+            <button
+              type="button"
+              className={styles.actionBtnPrimary}
+              onClick={() => setIsGenerateReportOpen(true)}
+              title="Generate A4 PDF Report"
+            >
+              <FileText size={16} />
+              <span>Generate Report</span>
             </button>
           </div>
         )}
@@ -484,6 +486,25 @@ export default function ClientAnalyticsHub({
             className={styles.sheetOptionCard}
             onClick={() => {
               setIsMobileOptionsOpen(false);
+              setIsGenerateReportOpen(true);
+            }}
+          >
+            <span className={`${styles.sheetOptionIcon} ${styles.sheetOptionIconActive}`}>
+              <FileText size={18} />
+            </span>
+            <span className={styles.sheetOptionBody}>
+              <strong className={styles.sheetOptionTitle}>Generate Report</strong>
+              <span className={styles.sheetOptionDesc}>
+                Choose timeframe, period, and sections to download an A4 PDF report
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={styles.sheetOptionCard}
+            onClick={() => {
+              setIsMobileOptionsOpen(false);
               setIsExportOpen(true);
             }}
           >
@@ -516,27 +537,18 @@ export default function ClientAnalyticsHub({
               </span>
             </span>
           </button>
-
-          <button
-            type="button"
-            className={styles.sheetOptionCard}
-            onClick={() => {
-              setIsMobileOptionsOpen(false);
-              setTimeout(() => window.print(), 120);
-            }}
-          >
-            <span className={styles.sheetOptionIcon}>
-              <Printer size={18} />
-            </span>
-            <span className={styles.sheetOptionBody}>
-              <strong className={styles.sheetOptionTitle}>Print / Save Summary</strong>
-              <span className={styles.sheetOptionDesc}>
-                Open a clean printable executive summary for this period
-              </span>
-            </span>
-          </button>
         </div>
       </ResponsiveSheet>
+
+      <GenerateReportSheet
+        isOpen={isGenerateReportOpen}
+        initialCadence={cadence}
+        initialOffset={offset}
+        initialFrom={customFrom}
+        initialTo={customTo}
+        canViewFinances={canViewFinances}
+        onClose={() => setIsGenerateReportOpen(false)}
+      />
 
       <MilkBenchmarksModal
         isOpen={isBenchmarksOpen}
