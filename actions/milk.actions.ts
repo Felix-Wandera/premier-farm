@@ -60,11 +60,15 @@ const batchSchema = z.object({
     z.object({
       animalId: z.string().min(1),
       amount: z.number().min(0).max(60, "Single-session yield cannot exceed 60 Liters."),
+      isSpillage: z.boolean().optional(),
+      notes: z.string().max(240).optional(),
     })
   ),
 });
 
-export async function logBatchMilkSession(data: any): Promise<ActionResponse> {
+export type LogBatchMilkInput = z.input<typeof batchSchema>;
+
+export async function logBatchMilkSession(data: LogBatchMilkInput): Promise<ActionResponse> {
   try {
     const { userId, tenantId, isAdmin } = await requirePermission("milk:log");
 
@@ -78,10 +82,14 @@ export async function logBatchMilkSession(data: any): Promise<ActionResponse> {
     }
 
     const { session, date: customDate, records, overrideWarnings } = validatedFields.data;
-    const validRecords = records.filter((r) => r.amount > 0);
+    const validRecords = records.filter((r) => r.amount > 0 || Boolean(r.isSpillage));
 
     if (validRecords.length === 0) {
-      return { success: false, code: "VALIDATION_ERROR", message: "No milk yields greater than 0 L to record." };
+      return {
+        success: false,
+        code: "VALIDATION_ERROR",
+        message: "No milk yields (> 0 L) or spillage events entered to record.",
+      };
     }
 
     const parsedTarget = customDate ? parseLocalDate(customDate) : new Date();
@@ -223,12 +231,33 @@ export async function logBatchMilkSession(data: any): Promise<ActionResponse> {
       milkingTime: session,
       date: logDateTime,
       recordDate: startOfDay,
+      isSpillage: Boolean(r.isSpillage),
+      notes: r.notes?.trim() || null,
       recordedById: userId,
     }));
 
-    await prisma.milkLog.createMany({
-      data: insertData,
-    });
+    try {
+      await prisma.milkLog.createMany({
+        data: insertData,
+      });
+    } catch (insertErr: unknown) {
+      const errMsg = insertErr instanceof Error ? insertErr.message : "";
+      if (errMsg.includes("isSpillage") && errMsg.includes("does not exist")) {
+        await prisma.milkLog.createMany({
+          data: validRecords.map((r) => ({
+            tenantId,
+            animalId: r.animalId,
+            amountLiters: r.amount,
+            milkingTime: session,
+            date: logDateTime,
+            recordDate: startOfDay,
+            recordedById: userId,
+          })),
+        });
+      } else {
+        throw insertErr;
+      }
+    }
 
     const totalLitres = Number(validRecords.reduce((acc, curr) => acc + curr.amount, 0).toFixed(1));
 
@@ -257,9 +286,12 @@ export async function logBatchMilkSession(data: any): Promise<ActionResponse> {
       success: true,
       message: `${sessionLabel} session saved! Recorded ${validRecords.length} cows for a total of ${totalLitres} L.`,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Batch milk error:", error);
-    return { success: false, message: error?.message || "Internal server error while logging milk." };
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Internal server error while logging milk.",
+    };
   }
 }
 
@@ -270,7 +302,11 @@ export async function deleteMilkLogSession(date: Date, session: string) {
     startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date(date);
     endOfDay.setHours(23, 59, 59, 999);
-    const normalizedSession = session.toUpperCase().replace("-", "") as any;
+    const normalizedSession = session.toUpperCase().replace("-", "") as
+      | "MORNING"
+      | "MIDDAY"
+      | "EVENING"
+      | "OTHER";
 
     await prisma.milkLog.updateMany({
       where: {
@@ -289,9 +325,12 @@ export async function deleteMilkLogSession(date: Date, session: string) {
     revalidatePath("/analytics");
     revalidatePath("/");
     return { success: true, message: "Session deleted successfully." };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Failed to delete milk log session:", error);
-    return { success: false, message: error?.message || "Failed to delete session." };
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to delete session.",
+    };
   }
 }
 
@@ -372,21 +411,30 @@ export async function getSessionMilkLogs(dateStr: string, sessionName: string) {
 
     return {
       success: true,
-      data: logs.map((log) => ({
-        id: log.id,
-        amountLiters: log.amountLiters,
-        animalId: log.animalId,
-        tagNumber: log.animal.tagNumber,
-        name: log.animal.name,
-        species: log.animal.species,
-        recordedBy: log.recordedBy
-          ? `${log.recordedBy.firstName || ""} ${log.recordedBy.lastName || ""}`.trim()
-          : "System",
-      })),
+      data: logs.map((log) => {
+        const ext = log as typeof log & { isSpillage?: boolean; notes?: string | null };
+        return {
+          id: log.id,
+          amountLiters: log.amountLiters,
+          isSpillage: Boolean(ext.isSpillage),
+          notes: ext.notes || null,
+          animalId: log.animalId,
+          tagNumber: log.animal.tagNumber,
+          name: log.animal.name,
+          species: log.animal.species,
+          recordedBy: log.recordedBy
+            ? `${log.recordedBy.firstName || ""} ${log.recordedBy.lastName || ""}`.trim()
+            : "System",
+        };
+      }),
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Failed to fetch session milk logs:", error);
-    return { success: false, message: error.message || "Failed to load session details.", data: [] };
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to load session details.",
+      data: [],
+    };
   }
 }
 
@@ -398,11 +446,16 @@ export async function updateSingleMilkLog(
   try {
     const { tenantId, isAdmin } = await requirePermission("milk:manage_history");
 
-    if (typeof amountLiters !== "number" || isNaN(amountLiters) || amountLiters <= 0 || amountLiters > 60) {
+    if (
+      typeof amountLiters !== "number" ||
+      isNaN(amountLiters) ||
+      amountLiters < 0 ||
+      amountLiters > 60
+    ) {
       return {
         success: false,
         code: "VALIDATION_ERROR",
-        message: "Please provide a valid milk yield between 0.1 and 60 Liters.",
+        message: "Please provide a valid milk yield between 0 and 60 Liters.",
       };
     }
 
@@ -442,9 +495,12 @@ export async function updateSingleMilkLog(
       success: true,
       message: `Updated ${log.animal.name || log.animal.tagNumber || "animal"}'s yield to ${amountLiters} L.`,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Failed to update milk log:", error);
-    return { success: false, message: error.message || "Failed to update milk log." };
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to update milk log.",
+    };
   }
 }
 
@@ -478,8 +534,11 @@ export async function deleteSingleMilkLog(logId: string) {
       success: true,
       message: `Deleted record for ${log.animal.name || log.animal.tagNumber || "animal"}.`,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Failed to delete milk log:", error);
-    return { success: false, message: error.message || "Failed to delete milk log." };
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to delete milk log.",
+    };
   }
 }

@@ -37,16 +37,20 @@ interface RuntimeModelShape {
       TenantUser?: {
         fields?: Array<{ name: string }>;
       };
+      ManagementReportNote?: {
+        fields?: Array<{ name: string }>;
+      };
     };
   };
 }
 
 function clientHasLatestSchema(client: PrismaClient | undefined): client is PrismaClient {
   if (!client) return false;
-  const fields = (client as unknown as RuntimeModelShape)._runtimeDataModel?.models?.TenantUser
-    ?.fields;
-  if (!Array.isArray(fields)) return true;
-  return fields.some((f) => f.name === "customPermissions");
+  const models = (client as unknown as RuntimeModelShape)._runtimeDataModel?.models;
+  if (!models) return true;
+  const hasCustomPerms = models.TenantUser?.fields?.some((f) => f.name === "customPermissions");
+  const hasReportNotes = Boolean(models.ManagementReportNote);
+  return Boolean(hasCustomPerms && hasReportNotes);
 }
 
 function resolveFreshPrismaConstructor(): typeof PrismaClient {
@@ -63,14 +67,14 @@ function resolveFreshPrismaConstructor(): typeof PrismaClient {
           };
         };
       };
-      const tenantUserModel = mod.Prisma?.dmmf?.datamodel?.models?.find(
-        (m) => m.name === "TenantUser"
-      );
+      const dmmfModels = mod.Prisma?.dmmf?.datamodel?.models;
+      const tenantUserModel = dmmfModels?.find((m) => m.name === "TenantUser");
       const hasCustomPerms = tenantUserModel?.fields?.some(
         (f) => f.name === "customPermissions"
       );
+      const hasReportNoteModel = dmmfModels?.some((m) => m.name === "ManagementReportNote");
 
-      if (tenantUserModel && !hasCustomPerms && req.cache) {
+      if (dmmfModels && (!hasCustomPerms || !hasReportNoteModel) && req.cache) {
         for (const cacheKey of Object.keys(req.cache)) {
           if (cacheKey.includes(".prisma") || cacheKey.includes("@prisma")) {
             delete req.cache[cacheKey];

@@ -51,9 +51,16 @@ export default function DataExportModal({
       permission: "herd:view",
     },
     {
+      type: "milk_report",
+      name: "Ranked Cow Milk Report (Tiered)",
+      desc: "Cow rankings, Elite/Mid/Lower tiers, prior-period yields, and liter changes.",
+      icon: <FileSpreadsheet size={22} color="#047857" />,
+      permission: "milk:view",
+    },
+    {
       type: "milk",
-      name: "Milk Production Records",
-      desc: "Historical milking logs with cow names, tags, sessions, and yields.",
+      name: "Milk Production Records (Raw Logs)",
+      desc: "Historical milking logs with cow names, tags, sessions, spillages, and yields.",
       icon: <Droplet size={22} color="#3b82f6" />,
       permission: "milk:view",
     },

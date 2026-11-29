@@ -308,6 +308,45 @@
   color: #d97706;
 }
 
+.spillBtn,
+.spillBtnActive {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.67rem;
+  font-weight: 700;
+  font-family: inherit;
+  padding: 1px 7px;
+  border-radius: 99px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.spillBtn {
+  background: transparent;
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-sub);
+}
+
+.spillBtnActive {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #ef4444;
+}
+
+.spillNoteInput {
+  margin-top: 4px;
+  width: 100%;
+  max-width: 240px;
+  padding: 0.3rem 0.55rem;
+  border-radius: 7px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text-main);
+  font-size: 0.75rem;
+  font-family: inherit;
+}
+
 .inputControls {
   display: flex;
   align-items: center;

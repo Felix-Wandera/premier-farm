@@ -1,53 +1,146 @@
 .container {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 4rem 2rem;
   text-align: center;
-  gap: 1rem;
+  width: 100%;
+  overflow: hidden;
 }
 
-.iconCircle {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
+.variantPage {
+  padding: 2.75rem 1.5rem;
+  gap: 0.75rem;
   background: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  border-radius: 18px;
+}
+
+.variantCompact {
+  padding: 1.65rem 1.25rem;
+  gap: 0.55rem;
+  border-radius: 14px;
+  background: var(--color-bg);
+  border: 1px dashed var(--color-border);
+}
+
+.variantChart {
+  height: 100%;
+  min-height: 180px;
+  padding: 1.25rem;
+  gap: 0.55rem;
+  border-radius: 14px;
+  background: var(--color-bg);
+  border: 1px dashed var(--color-border);
+}
+
+.chartBackdropSvg {
+  position: absolute;
+  inset: auto 1rem 1rem 1rem;
+  width: calc(100% - 2rem);
+  height: 68px;
+  color: var(--color-border);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.iconSquircle {
+  position: relative;
+  z-index: 1;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: var(--color-bg);
   border: 1px solid var(--color-border);
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--color-text-sub);
-  opacity: 0.7;
+}
+
+.variantCompact .iconSquircle,
+.variantChart .iconSquircle {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+
+.iconSquircle :global(svg) {
+  width: 20px;
+  height: 20px;
+}
+
+.variantCompact .iconSquircle :global(svg),
+.variantChart .iconSquircle :global(svg) {
+  width: 17px;
+  height: 17px;
+}
+
+.textWrap {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 .title {
-  font-size: 1.2rem;
+  margin: 0;
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--color-text-main);
+  letter-spacing: -0.01em;
+}
+
+.variantCompact .title,
+.variantChart .title {
+  font-size: 0.88rem;
+  font-weight: 600;
 }
 
 .description {
-  font-size: 0.9rem;
+  margin: 0;
+  font-size: 0.82rem;
   color: var(--color-text-sub);
-  max-width: 320px;
-  line-height: 1.5;
+  max-width: 290px;
+  line-height: 1.45;
+}
+
+.variantCompact .description,
+.variantChart .description {
+  font-size: 0.77rem;
+  max-width: 260px;
 }
 
 .actionBtn {
-  margin-top: 0.5rem;
-  background: var(--color-primary);
-  color: white;
-  border: none;
-  padding: 0.85rem 1.5rem;
-  border-radius: var(--radius-input);
+  position: relative;
+  z-index: 1;
+  margin-top: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0.45rem 1rem;
+  border-radius: 99px;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.8rem;
+  font-family: inherit;
+  text-decoration: none;
   cursor: pointer;
-  transition: all 0.2s;
-  box-shadow: 0 8px 20px rgba(4, 120, 87, 0.3);
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.actionBtn:hover {
+  background: var(--color-primary);
+  color: #ffffff;
 }
 
 .actionBtn:active {
-  transform: scale(0.95);
+  transform: scale(0.97);
 }

@@ -12,10 +12,14 @@ import {
   HeartPulse,
   BarChart3,
   Package,
+  CheckCircle2,
 } from "lucide-react";
 import NotificationPopover from "./NotificationPopover";
 import { useAuth } from "../auth/AuthProvider";
 import { APP_BRAND_NAME } from "@/lib/branding";
+import type { DashboardCadencePulseItem } from "@/lib/analytics/types";
+import { SegmentedProportionBar } from "../analytics/AnalyticsCharts";
+import EmptyState from "../ui/EmptyState";
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -42,6 +46,11 @@ type DashboardStats = {
   currencySymbol?: string;
   herd: { total: number; dairy: number; indigenous: number; sick?: number };
   milk: { todayYield: number; yieldDiff: number };
+  cadencePulse?: {
+    weekly: DashboardCadencePulseItem;
+    weeklyOffset: number;
+    monthly: DashboardCadencePulseItem;
+  } | null;
   finance: { income: number; expenses: number } | null;
   operations?: { pendingEvents: number; lowStockCount: number };
   alerts: { type: "warning" | "info"; title: string; description: string }[];
@@ -49,7 +58,9 @@ type DashboardStats = {
 
 export default function ClientDashboard({ stats }: { stats: DashboardStats }) {
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+  const [pulseMode, setPulseMode] = useState<"weekly" | "monthly">("weekly");
   const { hasPermission } = useAuth();
+  const canViewAnalytics = hasPermission("analytics:view");
   const farmName = stats.farmName || APP_BRAND_NAME;
   const currency = stats.currencySymbol || "KES";
   const today = new Date().toLocaleDateString("en-US", {
@@ -175,7 +186,7 @@ export default function ClientDashboard({ stats }: { stats: DashboardStats }) {
           </p>
           <div className={styles.statFooter}>
             <span className={stats.milk.yieldDiff >= 0 ? styles.positive : styles.negative}>
-              {stats.milk.yieldDiff >= 0 ? "↑" : "↓"} {Math.abs(stats.milk.yieldDiff)}L
+              {stats.milk.yieldDiff >= 0 ? "↑" : "↓"} {Math.abs(stats.milk.yieldDiff)} L
             </span>{" "}
             vs yesterday
           </div>
@@ -211,10 +222,133 @@ export default function ClientDashboard({ stats }: { stats: DashboardStats }) {
         )}
       </section>
 
+      {/* Plain-Language Milk Summary (Weekly / Monthly) */}
+      {stats.cadencePulse && (
+        <section className={styles.pulseCard}>
+          {(() => {
+            const activePulse =
+              pulseMode === "weekly" ? stats.cadencePulse.weekly : stats.cadencePulse.monthly;
+            const targetFill = Math.min(100, Math.max(0, activePulse.targetPct));
+            const isUp = activePulse.deltaLiters >= 0;
+            const reportHref =
+              pulseMode === "weekly"
+                ? `/analytics?tab=report&cadence=weekly&offset=${stats.cadencePulse.weeklyOffset}`
+                : `/analytics?tab=report&cadence=monthly&offset=0`;
+            const totalCowsTracked =
+              activePulse.cowsUp + activePulse.cowsDown + activePulse.cowsFlat;
+
+            return (
+              <>
+                <div className={styles.pulseTopRow}>
+                  <div>
+                    <span className={styles.pulseEyebrow}>
+                      {activePulse.summaryTitle} • {activePulse.periodLabel}
+                      {activePulse.isPartial
+                        ? ` (Day ${activePulse.elapsedDays} of ${activePulse.daysSpan})`
+                        : ""}
+                    </span>
+                    <div className={styles.pulseMainValueRow}>
+                      <strong className={`${styles.pulseBigLiters} tabular-nums`}>
+                        {activePulse.totalLiters.toLocaleString()} L
+                      </strong>
+                      <span
+                        className={`${
+                          isUp ? styles.pulseDeltaPos : styles.pulseDeltaNeg
+                        } tabular-nums`}
+                      >
+                        {isUp ? "↑ +" : "↓ "}
+                        {activePulse.deltaLiters} L
+                        {activePulse.deltaPct !== null
+                          ? ` (${Math.abs(activePulse.deltaPct)}%)`
+                          : ""}{" "}
+                        {activePulse.comparisonPhrase}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={styles.pulseToggle}>
+                    <button
+                      type="button"
+                      onClick={() => setPulseMode("weekly")}
+                      className={`${styles.pulseToggleBtn} ${
+                        pulseMode === "weekly" ? styles.pulseToggleActive : ""
+                      }`}
+                    >
+                      {stats.cadencePulse.weekly.toggleLabel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPulseMode("monthly")}
+                      className={`${styles.pulseToggleBtn} ${
+                        pulseMode === "monthly" ? styles.pulseToggleActive : ""
+                      }`}
+                    >
+                      {stats.cadencePulse.monthly.toggleLabel}
+                    </button>
+                  </div>
+                </div>
+
+                <div className={styles.pulseProgressWrap}>
+                  <div className={styles.pulseProgressTrack}>
+                    <div
+                      className={styles.pulseProgressFill}
+                      style={{ width: `${targetFill}%` }}
+                    />
+                  </div>
+                  <span className={`${styles.pulseTargetCaption} tabular-nums`}>
+                    {activePulse.targetPct}% of {activePulse.targetLiters.toLocaleString()} L target
+                  </span>
+                </div>
+
+                {totalCowsTracked > 0 && (
+                  <div style={{ paddingTop: "0.15rem" }}>
+                    <SegmentedProportionBar
+                      segments={[
+                        { label: "Improved", value: activePulse.cowsUp, color: "#10b981" },
+                        { label: "Steady", value: activePulse.cowsFlat, color: "#94a3b8" },
+                        { label: "Declined", value: activePulse.cowsDown, color: "#ef4444" },
+                      ]}
+                    />
+                  </div>
+                )}
+
+                <div className={styles.pulsePillsRow}>
+                  <span className={styles.pulseInfoChip}>
+                    Elite ({activePulse.eliteThreshold} L+):{" "}
+                    <strong>{activePulse.eliteCount} cows</strong>
+                  </span>
+                  {activePulse.leader && (
+                    <span className={styles.pulseInfoChip}>
+                      #1 {activePulse.leader.name}: <strong>{activePulse.leader.liters} L</strong>
+                    </span>
+                  )}
+                  {activePulse.topMover && (
+                    <span className={styles.pulseMoverChip}>
+                      ▲ {activePulse.topMover.name} (+{activePulse.topMover.deltaLiters} L)
+                    </span>
+                  )}
+                  {activePulse.biggestDrop && (
+                    <span className={styles.pulseDropChip}>
+                      ▼ {activePulse.biggestDrop.name} ({activePulse.biggestDrop.deltaLiters} L)
+                    </span>
+                  )}
+
+                  {canViewAnalytics && (
+                    <Link href={reportHref} className={styles.pulseReportLink}>
+                      Open Milk Report &rarr;
+                    </Link>
+                  )}
+                </div>
+              </>
+            );
+          })()}
+        </section>
+      )}
+
       {/* Smart Alerts */}
       <section className={styles.alertsSection}>
         <div className={styles.alertsHeader}>
-          <h2 className={styles.sectionTitle}>Smart Ranch Alerts</h2>
+          <h2 className={styles.sectionTitle}>Ranch Alerts</h2>
           {stats.alerts.length > 0 && (
             <span className={`${styles.alertCountPill} tabular-nums`}>
               {stats.alerts.length}
@@ -244,9 +378,12 @@ export default function ClientDashboard({ stats }: { stats: DashboardStats }) {
               </div>
             ))
           ) : (
-            <div className={styles.alertsEmpty}>
-              No active alerts — operations are running smoothly.
-            </div>
+            <EmptyState
+              variant="compact"
+              icon={<CheckCircle2 size={18} />}
+              title="All clear across the ranch"
+              description="No sick livestock, low feed stock, or overdue breeding checks right now."
+            />
           )}
         </div>
       </section>

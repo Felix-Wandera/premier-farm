@@ -36,11 +36,12 @@ model User {
   inviteTokenExp DateTime?
 
   // Relations
-  memberships TenantUser[]
-  expenses Expense[]
-  milkLogs MilkLog[]
+  memberships           TenantUser[]
+  expenses              Expense[]
+  milkLogs              MilkLog[]
   inventoryTransactions InventoryTransaction[]
-  pushSubscriptions PushSubscription[]
+  pushSubscriptions     PushSubscription[]
+  reportNotes           ManagementReportNote[]
 }
 
 model PushSubscription {
@@ -74,6 +75,12 @@ model Tenant {
   plan           SubscriptionPlan @default(FREE_TRIAL)
   trialEndsAt    DateTime?
 
+  // Milk & Herd Performance Benchmarks (Weekly Baseline Equivalents)
+  weeklyMilkTarget       Float @default(1000)
+  eliteCowWeeklyTarget   Float @default(100)
+  midCowWeeklyTarget     Float @default(50)
+  criticalCowWeeklyFloor Float @default(10)
+
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
@@ -86,6 +93,7 @@ model Tenant {
   healthRecords  HealthRecord[]
   inventoryItems InventoryItem[]
   expenses       Expense[]
+  reportNotes    ManagementReportNote[]
 }
 
 enum TenantStatus {
@@ -195,6 +203,8 @@ model MilkLog {
   milkingTime  MilkingTime
   date         DateTime    @default(now()) // Can be backdated if needed
   recordDate   DateTime    @default(now()) @db.Date // Normalized calendar date for daily session uniqueness
+  isSpillage   Boolean     @default(false)
+  notes        String?
 
   // Tenant Isolation
   tenantId     String
@@ -432,4 +442,25 @@ model FarmSetting {
   email          String?  @default("info@premierfarm.com")
   currencySymbol String   @default("KES")
   updatedAt      DateTime @updatedAt
+}
+
+// =======================
+// Cadence Management Notes (Observations & Recommendations)
+// =======================
+model ManagementReportNote {
+  id              String   @id @default(cuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  cadence         String
+  periodStart     DateTime @db.Date
+  periodEnd       DateTime @db.Date
+  observations    String?
+  recommendations String?
+  updatedById     String?
+  updatedBy       User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([tenantId, cadence, periodStart, periodEnd])
+  @@index([tenantId])
 }

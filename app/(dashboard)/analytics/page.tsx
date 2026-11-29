@@ -1,13 +1,19 @@
 import React from "react";
 import { redirect } from "next/navigation";
 import { requirePermission } from "@/actions/utils";
-import {
-  AnalyticsPreset,
-  getAnalyticsDashboardData,
-} from "@/actions/analytics.actions";
+import { getAnalyticsDashboardData } from "@/actions/analytics.actions";
+import type { CadenceMode, LegacyAnalyticsPreset } from "@/lib/analytics/types";
 import ClientAnalyticsHub from "../../components/analytics/ClientAnalyticsHub";
 
-const VALID_PRESETS = new Set<AnalyticsPreset>([
+const VALID_CADENCES = new Set<CadenceMode>([
+  "weekly",
+  "monthly",
+  "quarterly",
+  "yearly",
+  "custom",
+]);
+
+const VALID_PRESETS = new Set<LegacyAnalyticsPreset>([
   "7d",
   "30d",
   "this_month",
@@ -20,7 +26,14 @@ const VALID_PRESETS = new Set<AnalyticsPreset>([
 export default async function AnalyticsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ preset?: string; from?: string; to?: string }>;
+  searchParams: Promise<{
+    cadence?: string;
+    offset?: string;
+    tab?: string;
+    preset?: string;
+    from?: string;
+    to?: string;
+  }>;
 }) {
   try {
     await requirePermission("analytics:view");
@@ -29,16 +42,30 @@ export default async function AnalyticsPage({
   }
 
   const resolvedParams = await searchParams;
+  const cadence =
+    resolvedParams.cadence && VALID_CADENCES.has(resolvedParams.cadence as CadenceMode)
+      ? (resolvedParams.cadence as CadenceMode)
+      : undefined;
+
+  const parsedOffset =
+    resolvedParams.offset !== undefined && !Number.isNaN(Number(resolvedParams.offset))
+      ? Number(resolvedParams.offset)
+      : undefined;
+
   const preset =
-    resolvedParams.preset && VALID_PRESETS.has(resolvedParams.preset as AnalyticsPreset)
-      ? (resolvedParams.preset as AnalyticsPreset)
-      : "30d";
+    !cadence &&
+    resolvedParams.preset &&
+    VALID_PRESETS.has(resolvedParams.preset as LegacyAnalyticsPreset)
+      ? (resolvedParams.preset as LegacyAnalyticsPreset)
+      : undefined;
 
   const initialData = await getAnalyticsDashboardData({
+    cadence: cadence || (preset ? undefined : "weekly"),
+    offset: parsedOffset ?? (resolvedParams.tab === "report" ? -1 : 0),
     preset,
     from: resolvedParams.from,
     to: resolvedParams.to,
   });
 
-  return <ClientAnalyticsHub initialData={initialData} />;
+  return <ClientAnalyticsHub initialData={initialData} initialTab={resolvedParams.tab} />;
 }

@@ -11,6 +11,7 @@ import {
   Download,
   ExternalLink,
   ArrowLeft,
+  AlertOctagon,
 } from "lucide-react";
 import AnimalIcon from "../ui/AnimalIcon";
 import { useToast } from "../ui/Toast";
@@ -99,6 +100,8 @@ export default function ClientMilkLogging({
       status: cow.status || "ACTIVE",
       hasRecentTreatment: Boolean(cow.hasRecentTreatment),
       amount: "" as number | "",
+      isSpillage: false,
+      notes: "",
     }))
   );
 
@@ -150,8 +153,28 @@ export default function ClientMilkLogging({
     );
   };
 
+  const toggleSpillage = (id: string) => {
+    setRecords((prev) =>
+      prev.map((rec) => {
+        if (rec.id !== id) return rec;
+        const nextSpill = !rec.isSpillage;
+        return {
+          ...rec,
+          isSpillage: nextSpill,
+          amount: nextSpill && rec.amount === "" ? 0 : !nextSpill && rec.amount === 0 ? "" : rec.amount,
+          notes: nextSpill ? rec.notes || "Spillage during milking" : "",
+        };
+      })
+    );
+  };
+
+  const handleNoteChange = (id: string, note: string) => {
+    setRecords((prev) => prev.map((rec) => (rec.id === id ? { ...rec, notes: note } : rec)));
+  };
+
   const totalYield =
     Math.round(records.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0) * 10) / 10;
+  const hasAnySavableEntry = records.some((r) => (Number(r.amount) || 0) > 0 || r.isSpillage);
 
   const confirmDeleteSession = async () => {
     if (!deletingSession || isDeleting) return;
@@ -180,20 +203,24 @@ export default function ClientMilkLogging({
     if (isSubmitting) return;
 
     const payloadRecords = records
-      .filter((r) => (Number(r.amount) || 0) > 0)
+      .filter((r) => (Number(r.amount) || 0) > 0 || r.isSpillage)
       .map((r) => ({
         animalId: r.id,
-        amount: Number(r.amount),
+        amount: Number(r.amount) || 0,
+        isSpillage: r.isSpillage,
+        notes: r.notes.trim() || undefined,
       }));
 
     if (payloadRecords.length === 0) {
-      toast("No milk yields > 0 entered. Nothing to save.", "error");
+      toast("No milk yields or spillage events entered. Nothing to save.", "error");
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const dbSession = session === "Mid-day" ? "MIDDAY" : session.toUpperCase();
+      const dbSession = (
+        session === "Mid-day" ? "MIDDAY" : session.toUpperCase()
+      ) as "MORNING" | "MIDDAY" | "EVENING";
       const response = await logBatchMilkSession({
         session: dbSession,
         date: logDate,
@@ -219,7 +246,9 @@ export default function ClientMilkLogging({
           count: payloadRecords.length,
           totalLiters: totalYield,
         });
-        setRecords((prev) => prev.map((r) => ({ ...r, amount: "" })));
+        setRecords((prev) =>
+          prev.map((r) => ({ ...r, amount: "", isSpillage: false, notes: "" }))
+        );
         router.refresh();
       } else {
         toast(response.message, "error");
@@ -369,10 +398,32 @@ export default function ClientMilkLogging({
                           </span>
                         )}
                       </div>
-                      {(record.status === "SICK" || record.hasRecentTreatment) && (
-                        <span className={styles.withdrawalBadge}>
-                          {record.status === "SICK" ? "Sick" : "Withdrawal?"}
-                        </span>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flexWrap: "wrap" }}>
+                        {(record.status === "SICK" || record.hasRecentTreatment) && (
+                          <span className={styles.withdrawalBadge}>
+                            {record.status === "SICK" ? "Sick" : "Withdrawal?"}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => toggleSpillage(record.id)}
+                          className={
+                            record.isSpillage ? styles.spillBtnActive : styles.spillBtn
+                          }
+                          title="Flag zero or reduced yield due to spillage or milk discard"
+                        >
+                          <AlertOctagon size={11} />
+                          <span>{record.isSpillage ? "Spillage Logged" : "Spillage?"}</span>
+                        </button>
+                      </div>
+                      {record.isSpillage && (
+                        <input
+                          type="text"
+                          value={record.notes}
+                          onChange={(e) => handleNoteChange(record.id, e.target.value)}
+                          placeholder="Reason (e.g. Spilled bucket, calf suckled)"
+                          className={styles.spillNoteInput}
+                        />
                       )}
                     </div>
                   </div>
@@ -437,7 +488,7 @@ export default function ClientMilkLogging({
                 type="button"
                 className={styles.submitBtn}
                 onClick={() => handleSaveSession(false)}
-                disabled={isSubmitting || totalYield === 0 || !canLogMilk}
+                disabled={isSubmitting || !hasAnySavableEntry || !canLogMilk}
               >
                 <CheckCircle2 size={17} />
                 <span>{isSubmitting ? "Saving..." : `Save ${session}`}</span>

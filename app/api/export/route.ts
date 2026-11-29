@@ -4,7 +4,7 @@ import { requirePermission } from "@/actions/utils";
 import { DEFAULT_TENANT_SLUG } from "@/lib/branding";
 import { parseLocalDate } from "@/lib/validations";
 
-function escapeCsv(val: any): string {
+function escapeCsv(val: unknown): string {
   if (val === null || val === undefined) return "";
   const str = String(val);
   if (str.includes(",") || str.includes('"') || str.includes("\n") || str.includes("\r")) {
@@ -84,10 +84,80 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // 2. MILK EXPORT
-    if (type === "milk") {
+    // 2. MILK EXPORT (RAW SESSION LOGS OR RANKED CADENCE REPORT)
+    if (type === "milk" || type === "milk_report") {
       if (!hasPermission("milk:view")) {
         return NextResponse.json({ error: "Forbidden: Missing milk:view permission." }, { status: 403 });
+      }
+
+      if (type === "milk_report") {
+        const { getAnalyticsDashboardData } = await import("@/actions/analytics.actions");
+        const cadenceParam = req.nextUrl.searchParams.get("cadence") as
+          | "weekly"
+          | "monthly"
+          | "quarterly"
+          | "yearly"
+          | "custom"
+          | null;
+        const offsetParam = req.nextUrl.searchParams.get("offset");
+        const report = await getAnalyticsDashboardData({
+          cadence: cadenceParam || (fromParam && toParam ? "custom" : "weekly"),
+          offset: offsetParam !== null ? Number(offsetParam) : 0,
+          from: fromParam || undefined,
+          to: toParam || undefined,
+        });
+
+        let csv = `Period,${escapeCsv(report.meta.periodLabel)},Comparison,${escapeCsv(report.meta.comparisonLabel)}\n`;
+        csv +=
+          "Rank,Prev Rank,Rank Change,Cow Name,Cow Tag,Species,Tier,Current Liters,Prior Liters,Variance (L),Variance (%),Milking Days,Avg L/Day,Spillage Sessions\n";
+
+        for (const c of report.milk.cowLeaderboard) {
+          const rankDeltaStr =
+            c.rankDelta === null ? "NEW" : c.rankDelta > 0 ? `+${c.rankDelta}` : `${c.rankDelta}`;
+          csv +=
+            [
+              escapeCsv(c.rank),
+              escapeCsv(c.prevRank ?? "—"),
+              escapeCsv(rankDeltaStr),
+              escapeCsv(c.name),
+              escapeCsv(c.tagNumber),
+              escapeCsv(c.species),
+              escapeCsv(c.tier),
+              escapeCsv(c.totalLiters),
+              escapeCsv(c.prevTotalLiters),
+              escapeCsv(c.deltaLiters),
+              escapeCsv(c.deltaPct !== null ? `${c.deltaPct}%` : "—"),
+              escapeCsv(c.milkingDays),
+              escapeCsv(c.avgDailyLiters),
+              escapeCsv(c.spillageCount),
+            ].join(",") + "\n";
+        }
+
+        csv +=
+          [
+            "TOTAL",
+            "",
+            "",
+            `${report.milk.milkedCowsCount} Cows`,
+            "",
+            "",
+            "",
+            escapeCsv(report.milk.totalLiters),
+            escapeCsv(report.milk.prevTotalLiters),
+            escapeCsv(report.milk.litersDeltaAbs),
+            escapeCsv(report.milk.litersDeltaPct !== null ? `${report.milk.litersDeltaPct}%` : "—"),
+            "",
+            escapeCsv(report.milk.avgDailyLiters),
+            escapeCsv(report.milk.spillageSessionsTotal),
+          ].join(",") + "\n";
+
+        return new NextResponse(csv, {
+          status: 200,
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": `attachment; filename="${farmSlug}-milk-report-${report.meta.from}_to_${report.meta.to}.csv"`,
+          },
+        });
       }
 
       const milkLogs = await prisma.milkLog.findMany({
@@ -103,8 +173,9 @@ export async function GET(req: NextRequest) {
         orderBy: { date: "desc" },
       });
 
-      let csv = "Date,Milking Session,Cow Name,Cow Tag,Amount (Liters),Recorded By\n";
+      let csv = "Date,Milking Session,Cow Name,Cow Tag,Amount (Liters),Spillage,Notes,Recorded By\n";
       for (const m of milkLogs) {
+        const rec = m as typeof m & { isSpillage?: boolean; notes?: string | null };
         csv +=
           [
             escapeCsv(m.date.toISOString().split("T")[0]),
@@ -112,6 +183,8 @@ export async function GET(req: NextRequest) {
             escapeCsv(m.animal?.name),
             escapeCsv(m.animal?.tagNumber),
             escapeCsv(m.amountLiters),
+            escapeCsv(rec.isSpillage ? "Yes" : "No"),
+            escapeCsv(rec.notes || ""),
             escapeCsv(
               m.recordedBy
                 ? `${m.recordedBy.firstName || ""} ${m.recordedBy.lastName || ""}`.trim()
@@ -407,9 +480,10 @@ export async function GET(req: NextRequest) {
         "Content-Disposition": `attachment; filename="${farmSlug}-backup${rangeSuffix}.csv"`,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Export error:", error);
-    const status = String(error?.message || "").startsWith("Forbidden") ? 403 : 500;
-    return NextResponse.json({ error: error?.message || "Export failed" }, { status });
+    const msg = error instanceof Error ? error.message : "Export failed";
+    const status = msg.startsWith("Forbidden") ? 403 : 500;
+    return NextResponse.json({ error: msg }, { status });
   }
 }

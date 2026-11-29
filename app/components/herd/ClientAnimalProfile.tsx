@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import styles from "../../(dashboard)/herd/[id]/page.module.css";
 import AnimalIcon from "../ui/AnimalIcon";
+import EmptyState from "../ui/EmptyState";
 import EditAnimalModal, { EditableAnimalData } from "./EditAnimalModal";
 import StatusUpdateModal from "./StatusUpdateModal";
 import DeleteAnimalModal from "./DeleteAnimalModal";
@@ -99,6 +100,121 @@ function formatSpecies(s: string) {
   if (s === "SHEEP") return "Sheep";
   if (s === "GOAT") return "Goat";
   return s;
+}
+
+function RecentMilkSparkStrip({ logs }: { logs: AnimalMilkLogRow[] }) {
+  const recent = [...logs].slice(0, 14).reverse();
+  if (recent.length === 0) return null;
+
+  const maxYield = Math.max(...recent.map((l) => l.amountLiters), 1);
+  const avgYield = Number(
+    (recent.reduce((acc, l) => acc + l.amountLiters, 0) / recent.length).toFixed(1)
+  );
+
+  return (
+    <div
+      style={{
+        padding: "0.85rem 1rem",
+        marginBottom: "1rem",
+        borderRadius: "14px",
+        border: "1px solid var(--color-border)",
+        backgroundColor: "var(--color-bg)",
+        display: "flex",
+        flexDirection: "column",
+        gap: "0.65rem",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          gap: "0.5rem",
+          flexWrap: "wrap",
+        }}
+      >
+        <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--color-text-main)" }}>
+          Last {recent.length} Milking Sessions
+        </span>
+        <span className="tabular-nums" style={{ fontSize: "0.75rem", color: "var(--color-text-sub)" }}>
+          Session avg: <strong style={{ color: "var(--color-text-main)" }}>{avgYield} L</strong>
+        </span>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: `repeat(${recent.length}, minmax(0, 1fr))`,
+          alignItems: "end",
+          gap: "5px",
+          height: "64px",
+          paddingTop: "6px",
+        }}
+      >
+        {recent.map((log) => {
+          const hPct = Math.max(8, (log.amountLiters / maxYield) * 100);
+          const barColor =
+            log.milkingTime === "MORNING"
+              ? "#047857"
+              : log.milkingTime === "MIDDAY"
+                ? "#f59e0b"
+                : "#2563eb";
+          const shortDate = new Date(log.recordDate || log.date).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+          });
+
+          return (
+            <div
+              key={log.id}
+              title={`${shortDate} (${log.milkingTime.toLowerCase()}): ${log.amountLiters} L`}
+              style={{
+                height: "100%",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "flex-end",
+                alignItems: "center",
+              }}
+            >
+              <div
+                style={{
+                  width: "100%",
+                  maxWidth: "24px",
+                  height: `${hPct}%`,
+                  borderRadius: "4px 4px 2px 2px",
+                  backgroundColor: barColor,
+                  opacity: 0.9,
+                }}
+              />
+            </div>
+          );
+        })}
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          gap: "0.85rem",
+          flexWrap: "wrap",
+          fontSize: "0.71rem",
+          color: "var(--color-text-sub)",
+        }}
+      >
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+          <span style={{ width: 7, height: 7, borderRadius: "2px", background: "#047857" }} />
+          Morning
+        </span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+          <span style={{ width: 7, height: 7, borderRadius: "2px", background: "#f59e0b" }} />
+          Mid-day
+        </span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+          <span style={{ width: 7, height: 7, borderRadius: "2px", background: "#2563eb" }} />
+          Evening
+        </span>
+      </div>
+    </div>
+  );
 }
 
 export default function ClientAnimalProfile({
@@ -195,7 +311,15 @@ export default function ClientAnimalProfile({
   };
 
   if (!initialData) {
-    return <div style={{ padding: "2rem", textAlign: "center" }}>Animal not found.</div>;
+    return (
+      <EmptyState
+        variant="page"
+        title="Animal record not found"
+        description="This animal may have been archived or removed from your herd directory."
+        actionLabel="Back to Herd"
+        actionHref="/herd"
+      />
+    );
   }
 
   const ageInfo = calculateAge(initialData.dateOfBirth ? new Date(initialData.dateOfBirth) : null);
@@ -302,8 +426,8 @@ export default function ClientAnimalProfile({
             initialData.status === "SICK" || initialData.status === "DECEASED"
               ? styles.badgeSick
               : initialData.status === "SOLD"
-              ? styles.badgeSold
-              : ""
+                ? styles.badgeSold
+                : ""
           }`}
           onClick={() => {
             if (canTransitionStatus) setIsStatusModalOpen(true);
@@ -315,8 +439,8 @@ export default function ClientAnimalProfile({
               initialData.status === "SICK" || initialData.status === "DECEASED"
                 ? styles.dotSick
                 : initialData.status === "SOLD"
-                ? styles.dotSold
-                : ""
+                  ? styles.dotSold
+                  : ""
             }`}
           />
           <span>{displayStatus}</span>
@@ -469,7 +593,14 @@ export default function ClientAnimalProfile({
                 <div className={styles.offspringGrid}>
                   {initialData.offspring.map((child) => (
                     <Link key={child.id} href={`/herd/${child.id}`} className={styles.offspringCard}>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "0.5rem",
+                        }}
+                      >
                         <span style={{ fontWeight: 700, fontSize: "0.95rem" }}>
                           {child.name} {child.tagNumber ? `#${child.tagNumber}` : ""}
                         </span>
@@ -479,7 +610,13 @@ export default function ClientAnimalProfile({
                         {formatSpecies(child.species)} ({child.gender.toLowerCase()})
                       </div>
                       {child.dateOfBirth && (
-                        <div style={{ fontSize: "0.75rem", color: "var(--color-text-sub)", opacity: 0.8 }}>
+                        <div
+                          style={{
+                            fontSize: "0.75rem",
+                            color: "var(--color-text-sub)",
+                            opacity: 0.8,
+                          }}
+                        >
                           Born: {new Date(child.dateOfBirth).toLocaleDateString()}
                         </div>
                       )}
@@ -487,9 +624,11 @@ export default function ClientAnimalProfile({
                   ))}
                 </div>
               ) : (
-                <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--color-text-sub)" }}>
-                  No offspring recorded for this animal yet.
-                </p>
+                <EmptyState
+                  variant="compact"
+                  title="No offspring recorded yet"
+                  description="Calves linked to this dam will appear here automatically."
+                />
               )}
             </div>
           </div>
@@ -498,112 +637,115 @@ export default function ClientAnimalProfile({
         {activeTab === "milk" && (
           <div className={styles.panel}>
             {!milkLogs || milkLogs.length === 0 ? (
-              <div className={styles.emptyState}>
-                <Droplet size={40} className={styles.emptyIcon} />
-                <p>No recent milk records.</p>
-                {hasPermission("milk:log") && (
-                  <Link href="/milk" className={styles.primaryBtn} style={{ textDecoration: "none" }}>
-                    Log Milk
-                  </Link>
-                )}
-              </div>
+              <EmptyState
+                variant="compact"
+                icon={<Droplet size={18} />}
+                title="No milk records yet"
+                description="Once milking sessions are logged for this cow, her yield strip and timeline will appear here."
+                actionLabel={hasPermission("milk:log") ? "Log Milk" : undefined}
+                actionHref={hasPermission("milk:log") ? "/milk" : undefined}
+              />
             ) : (
-              <div className={styles.timeline}>
-                {milkLogs.map((log) => {
-                  const isEditing = editingMilkLogId === log.id;
-                  const sessionDisplay =
-                    log.milkingTime === "MORNING"
-                      ? "Morning"
-                      : log.milkingTime === "MIDDAY"
-                      ? "Mid-day"
-                      : log.milkingTime === "EVENING"
-                      ? "Evening"
-                      : "Other";
+              <>
+                <RecentMilkSparkStrip logs={milkLogs} />
 
-                  return (
-                    <div key={log.id} className={styles.timelineItem}>
-                      <div className={`${styles.timelineDot} ${styles.dotMilk}`}>
-                        <Droplet size={16} />
-                      </div>
-                      <div className={styles.timelineContent}>
-                        <div className={styles.timelineCardRow}>
-                          <div>
-                            {isEditing ? (
-                              <div className={styles.inlineMilkEdit}>
-                                <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                                  <input
-                                    type="number"
-                                    inputMode="decimal"
-                                    step="0.1"
-                                    min="0.1"
-                                    max="60"
-                                    value={editMilkYield}
-                                    onChange={(e) => setEditMilkYield(e.target.value)}
-                                    className={`${styles.inlineYieldInput} tabular-nums`}
-                                    autoFocus
-                                  />
-                                  <span style={{ fontSize: "0.85rem", fontWeight: 600 }}>Liters</span>
-                                </div>
-                                <div style={{ display: "flex", gap: "6px" }}>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleSaveMilkEdit(log.id, false)}
-                                    disabled={isMilkActionLoading}
-                                    className={styles.inlineSaveBtn}
-                                  >
-                                    <Check size={15} /> Save
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditingMilkLogId(null)}
-                                    className={styles.inlineCancelBtn}
-                                    aria-label="Cancel edit"
-                                  >
-                                    <X size={15} />
-                                  </button>
-                                </div>
-                              </div>
-                            ) : (
-                              <h4 className="tabular-nums">{log.amountLiters} Liters</h4>
-                            )}
-                            <p>{sessionDisplay} Session</p>
-                            <span className={styles.date}>
-                              {new Date(log.date).toLocaleDateString("en-US", {
-                                weekday: "short",
-                                month: "short",
-                                day: "numeric",
-                                year: "numeric",
-                              })}
-                            </span>
-                          </div>
+                <div className={styles.timeline}>
+                  {milkLogs.map((log) => {
+                    const isEditing = editingMilkLogId === log.id;
+                    const sessionDisplay =
+                      log.milkingTime === "MORNING"
+                        ? "Morning"
+                        : log.milkingTime === "MIDDAY"
+                          ? "Mid-day"
+                          : log.milkingTime === "EVENING"
+                            ? "Evening"
+                            : "Other";
 
-                          {!isEditing && canManageMilkHistory && (
-                            <div className={styles.recordActionBtns}>
-                              <button
-                                type="button"
-                                onClick={() => handleStartMilkEdit(log)}
-                                className={styles.miniActionBtn}
-                              >
-                                <Edit2 size={13} />
-                                <span>Edit</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteMilkLog(log)}
-                                disabled={isMilkActionLoading}
-                                className={`${styles.miniActionBtn} ${styles.miniDeleteBtn}`}
-                              >
-                                <Trash2 size={13} />
-                                <span>Delete</span>
-                              </button>
+                    return (
+                      <div key={log.id} className={styles.timelineItem}>
+                        <div className={`${styles.timelineDot} ${styles.dotMilk}`}>
+                          <Droplet size={16} />
+                        </div>
+                        <div className={styles.timelineContent}>
+                          <div className={styles.timelineCardRow}>
+                            <div>
+                              {isEditing ? (
+                                <div className={styles.inlineMilkEdit}>
+                                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                                    <input
+                                      type="number"
+                                      inputMode="decimal"
+                                      step="0.1"
+                                      min="0.1"
+                                      max="60"
+                                      value={editMilkYield}
+                                      onChange={(e) => setEditMilkYield(e.target.value)}
+                                      className={`${styles.inlineYieldInput} tabular-nums`}
+                                      autoFocus
+                                    />
+                                    <span style={{ fontSize: "0.85rem", fontWeight: 600 }}>Liters</span>
+                                  </div>
+                                  <div style={{ display: "flex", gap: "6px" }}>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSaveMilkEdit(log.id, false)}
+                                      disabled={isMilkActionLoading}
+                                      className={styles.inlineSaveBtn}
+                                    >
+                                      <Check size={15} /> Save
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingMilkLogId(null)}
+                                      className={styles.inlineCancelBtn}
+                                      aria-label="Cancel edit"
+                                    >
+                                      <X size={15} />
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <h4 className="tabular-nums">{log.amountLiters} Liters</h4>
+                              )}
+                              <p>{sessionDisplay} Session</p>
+                              <span className={styles.date}>
+                                {new Date(log.date).toLocaleDateString("en-US", {
+                                  weekday: "short",
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                })}
+                              </span>
                             </div>
-                          )}
+
+                            {!isEditing && canManageMilkHistory && (
+                              <div className={styles.recordActionBtns}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartMilkEdit(log)}
+                                  className={styles.miniActionBtn}
+                                >
+                                  <Edit2 size={13} />
+                                  <span>Edit</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteMilkLog(log)}
+                                  disabled={isMilkActionLoading}
+                                  className={`${styles.miniActionBtn} ${styles.miniDeleteBtn}`}
+                                >
+                                  <Trash2 size={13} />
+                                  <span>Delete</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
         )}
@@ -611,10 +753,14 @@ export default function ClientAnimalProfile({
         {activeTab === "health" && (
           <div className={styles.panel}>
             {!initialData.healthRecords || initialData.healthRecords.length === 0 ? (
-              <div className={styles.emptyState}>
-                <Stethoscope size={40} className={styles.emptyIcon} />
-                <p>No health records logged yet.</p>
-              </div>
+              <EmptyState
+                variant="compact"
+                icon={<Stethoscope size={18} />}
+                title="No health records logged"
+                description="Vaccinations, checkups, and veterinary treatments for this animal will appear here."
+                actionLabel={hasPermission("health:manage") ? "Log Health" : undefined}
+                actionHref={hasPermission("health:manage") ? "/breeding?action=log-health" : undefined}
+              />
             ) : (
               <div className={styles.timeline}>
                 {initialData.healthRecords.map((hr) => (
@@ -644,10 +790,14 @@ export default function ClientAnimalProfile({
         {activeTab === "breeding" && (
           <div className={styles.panel}>
             {!initialData.breedingEvents || initialData.breedingEvents.length === 0 ? (
-              <div className={styles.emptyState}>
-                <HeartPulse size={40} className={styles.emptyIcon} />
-                <p>No breeding events recorded yet.</p>
-              </div>
+              <EmptyState
+                variant="compact"
+                icon={<HeartPulse size={18} />}
+                title="No breeding events recorded"
+                description="Inseminations, pregnancy checks, and births for this cow will appear here."
+                actionLabel={hasPermission("health:manage") ? "Open Breeding Hub" : undefined}
+                actionHref={hasPermission("health:manage") ? "/breeding" : undefined}
+              />
             ) : (
               <div className={styles.timeline}>
                 {initialData.breedingEvents.map((ev) => (
@@ -657,7 +807,7 @@ export default function ClientAnimalProfile({
                     </div>
                     <div className={styles.timelineContent}>
                       <h4>{ev.eventType.replace("_", " ")}</h4>
-                      <p>Sire: {ev.sireDetails || "N/A"}</p>
+                      <p>Sire: {ev.sireDetails || "Not recorded"}</p>
                       {ev.expectedDate && !ev.actualDate && (
                         <p className={styles.expectedDateNote}>
                           Expected: {new Date(ev.expectedDate).toLocaleDateString()}

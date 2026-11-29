@@ -1,11 +1,21 @@
 "use client";
 
 import React, { useState, useId } from "react";
+import Link from "next/link";
+import { BarChart3, PieChart } from "lucide-react";
+import EmptyState from "../ui/EmptyState";
+import type { CowPerformanceRow } from "@/lib/analytics/types";
 
 export interface SeriesConfig {
   key: string;
   label: string;
   color: string;
+}
+
+export interface ReferenceLineConfig {
+  value: number;
+  label: string;
+  color?: string;
 }
 
 function niceMax(val: number): number {
@@ -27,9 +37,6 @@ function formatCompact(n: number): string {
   return n.toFixed(1);
 }
 
-/**
- * Maps a touch or pointer event clientX onto the closest index [0..count-1] within an SVG plot area.
- */
 function resolveSvgTouchIndex(
   svgEl: SVGSVGElement,
   clientX: number,
@@ -90,7 +97,7 @@ const legendRowStyle: React.CSSProperties = {
 };
 
 // ============================================================================
-// 1. STACKED AREA / LINE CHART (WITH TOUCH SCRUBBING)
+// 1. STACKED AREA / LINE CHART (WITH REFERENCE LINES & 1-2 POINT COLUMN MODE)
 // ============================================================================
 export function StackedAreaChart({
   data,
@@ -98,12 +105,18 @@ export function StackedAreaChart({
   series,
   unit = "",
   stacked = true,
+  referenceLines = [],
+  emptyTitle = "No yield data in this period",
+  emptyDescription = "Records will appear here once sessions are logged.",
 }: {
   data: Record<string, unknown>[];
   xKey: string;
   series: SeriesConfig[];
   unit?: string;
   stacked?: boolean;
+  referenceLines?: ReferenceLineConfig[];
+  emptyTitle?: string;
+  emptyDescription?: string;
 }) {
   const uid = useId().replace(/:/g, "");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -111,11 +124,32 @@ export function StackedAreaChart({
 
   const activeSeries = series.filter((s) => !hiddenKeys.has(s.key));
 
-  if (!data || data.length === 0) {
+  const totalSum = (data || []).reduce((acc, row) => {
+    return acc + series.reduce((sAcc, s) => sAcc + (Number(row[s.key]) || 0), 0);
+  }, 0);
+
+  if (!data || data.length === 0 || totalSum <= 0) {
     return (
-      <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.6, fontSize: "0.88rem" }}>
-        No data recorded for this period.
-      </div>
+      <EmptyState
+        variant="chart"
+        icon={<BarChart3 size={18} />}
+        title={emptyTitle}
+        description={emptyDescription}
+      />
+    );
+  }
+
+  // When only 1 or 2 time buckets exist (e.g. Day 1 of a new week), render crisp column bars
+  if (data.length <= 2) {
+    return (
+      <MultiBarChart
+        data={data}
+        xKey={xKey}
+        series={series}
+        stacked={stacked}
+        unit={unit}
+        referenceLines={referenceLines}
+      />
     );
   }
 
@@ -123,7 +157,7 @@ export function StackedAreaChart({
   const height = 240;
   const padLeft = 48;
   const padRight = 14;
-  const padTop = 16;
+  const padTop = 18;
   const padBottom = 32;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
@@ -144,7 +178,8 @@ export function StackedAreaChart({
     return { label: String(row[xKey] ?? ""), layers, peak: running };
   });
 
-  const maxY = niceMax(Math.max(...computed.map((c) => c.peak), 1));
+  const refMax = Math.max(...referenceLines.map((r) => r.value), 0);
+  const maxY = niceMax(Math.max(...computed.map((c) => c.peak), refMax * 1.08, 1));
   const xFor = (i: number) =>
     computed.length === 1 ? padLeft + plotW / 2 : padLeft + (i / (computed.length - 1)) * plotW;
   const yFor = (val: number) => padTop + plotH - (val / maxY) * plotH;
@@ -202,7 +237,7 @@ export function StackedAreaChart({
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        style={{ width: "100%", flex: 1, overflow: "visible", touchAction: "pan-y" }}
+        style={{ width: "100%", minHeight: "205px", flex: 1, overflow: "visible", touchAction: "pan-y" }}
         onMouseLeave={() => setHoverIdx(null)}
         onTouchStart={handleTouch}
         onTouchMove={handleTouch}
@@ -210,8 +245,8 @@ export function StackedAreaChart({
         <defs>
           {activeSeries.map((s) => (
             <linearGradient key={s.key} id={`grad-${uid}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={s.color} stopOpacity={0.45} />
-              <stop offset="100%" stopColor={s.color} stopOpacity={0.04} />
+              <stop offset="0%" stopColor={s.color} stopOpacity={0.42} />
+              <stop offset="100%" stopColor={s.color} stopOpacity={0.03} />
             </linearGradient>
           ))}
         </defs>
@@ -232,7 +267,7 @@ export function StackedAreaChart({
                 x={padLeft - 8}
                 y={y + 4}
                 textAnchor="end"
-                fontSize="12.5"
+                fontSize="12"
                 fontWeight="600"
                 fill="var(--color-text-sub, #64748b)"
               >
@@ -252,22 +287,45 @@ export function StackedAreaChart({
 
           return (
             <g key={s.key}>
-              {computed.length > 1 && (
-                <>
-                  <path d={areaPath} fill={`url(#grad-${uid}-${s.key})`} />
-                  <path
-                    d={linePath}
-                    fill="none"
-                    stroke={s.color}
-                    strokeWidth={2.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </>
-              )}
-              {computed.length === 1 && (
-                <circle cx={xFor(0)} cy={yFor(computed[0].layers[s.key].y1)} r={5.5} fill={s.color} />
-              )}
+              <path d={areaPath} fill={`url(#grad-${uid}-${s.key})`} />
+              <path
+                d={linePath}
+                fill="none"
+                stroke={s.color}
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </g>
+          );
+        })}
+
+        {/* Reference / Benchmark Lines */}
+        {referenceLines.map((ref, idx) => {
+          if (ref.value <= 0 || ref.value > maxY) return null;
+          const ry = yFor(ref.value);
+          const refColor = ref.color || "#059669";
+          return (
+            <g key={`ref-${idx}`} pointerEvents="none">
+              <line
+                x1={padLeft}
+                x2={width - padRight}
+                y1={ry}
+                y2={ry}
+                stroke={refColor}
+                strokeWidth={1.6}
+                strokeDasharray="6 4"
+              />
+              <text
+                x={width - padRight - 4}
+                y={Math.max(12, ry - 5)}
+                textAnchor="end"
+                fontSize="11"
+                fontWeight="700"
+                fill={refColor}
+              >
+                {ref.label}
+              </text>
             </g>
           );
         })}
@@ -366,7 +424,7 @@ export function StackedAreaChart({
 }
 
 // ============================================================================
-// 2. STACKED OR GROUPED VERTICAL BAR CHART (WITH TOUCH SCRUBBING)
+// 2. STACKED OR GROUPED VERTICAL BAR CHART (WITH REFERENCE LINES)
 // ============================================================================
 export function MultiBarChart({
   data,
@@ -374,28 +432,33 @@ export function MultiBarChart({
   series,
   stacked = false,
   unit = "",
+  referenceLines = [],
+  emptyTitle = "No records for this view",
 }: {
   data: Record<string, unknown>[];
   xKey: string;
   series: SeriesConfig[];
   stacked?: boolean;
   unit?: string;
+  referenceLines?: ReferenceLineConfig[];
+  emptyTitle?: string;
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  if (!data || data.length === 0) {
-    return (
-      <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.6, fontSize: "0.88rem" }}>
-        No data available.
-      </div>
-    );
+  const totalSum = (data || []).reduce(
+    (acc, row) => acc + series.reduce((sAcc, s) => sAcc + (Number(row[s.key]) || 0), 0),
+    0
+  );
+
+  if (!data || data.length === 0 || totalSum <= 0) {
+    return <EmptyState variant="chart" icon={<BarChart3 size={18} />} title={emptyTitle} />;
   }
 
   const width = 640;
   const height = 240;
   const padLeft = 48;
   const padRight = 14;
-  const padTop = 16;
+  const padTop = 18;
   const padBottom = 32;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
@@ -406,6 +469,7 @@ export function MultiBarChart({
         ? series.reduce((acc, s) => acc + (Number(row[s.key]) || 0), 0)
         : Math.max(...series.map((s) => Number(row[s.key]) || 0))
     ),
+    ...referenceLines.map((r) => r.value * 1.08),
     1
   );
   const maxY = niceMax(rawMax);
@@ -413,7 +477,7 @@ export function MultiBarChart({
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => Number((maxY * t).toFixed(1)));
 
   const slotW = plotW / data.length;
-  const barGroupW = Math.min(44, slotW * 0.68);
+  const barGroupW = Math.min(48, slotW * 0.65);
   const tickStep = Math.max(1, Math.ceil(data.length / 6));
 
   const handleTouch = (e: React.TouchEvent<SVGSVGElement>) => {
@@ -448,7 +512,7 @@ export function MultiBarChart({
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        style={{ width: "100%", flex: 1, overflow: "visible", touchAction: "pan-y" }}
+        style={{ width: "100%", minHeight: "205px", flex: 1, overflow: "visible", touchAction: "pan-y" }}
         onMouseLeave={() => setHoverIdx(null)}
         onTouchStart={handleTouch}
         onTouchMove={handleTouch}
@@ -465,7 +529,7 @@ export function MultiBarChart({
                 stroke="var(--color-border, #e2e8f0)"
                 strokeDasharray={idx === 0 ? undefined : "4 4"}
               />
-              <text x={padLeft - 8} y={y + 4} textAnchor="end" fontSize="12.5" fontWeight="600" fill="var(--color-text-sub, #64748b)">
+              <text x={padLeft - 8} y={y + 4} textAnchor="end" fontSize="12" fontWeight="600" fill="var(--color-text-sub, #64748b)">
                 {formatCompact(tv)}
               </text>
             </g>
@@ -495,23 +559,22 @@ export function MultiBarChart({
 
               {stacked ? (
                 (() => {
-                  const segments = series.reduce<Array<{ key: string; color: string; yTop: number; h: number; nextCum: number }>>(
-                    (acc, s) => {
-                      const prevCum = acc.length > 0 ? acc[acc.length - 1].nextCum : 0;
-                      const val = Number(row[s.key]) || 0;
-                      const yTop = yFor(prevCum + val);
-                      const yBottom = yFor(prevCum);
-                      acc.push({
-                        key: s.key,
-                        color: s.color,
-                        yTop,
-                        h: Math.max(0, yBottom - yTop),
-                        nextCum: prevCum + val,
-                      });
-                      return acc;
-                    },
-                    []
-                  );
+                  const segments = series.reduce<
+                    Array<{ key: string; color: string; yTop: number; h: number; nextCum: number }>
+                  >((acc, s) => {
+                    const prevCum = acc.length > 0 ? acc[acc.length - 1].nextCum : 0;
+                    const val = Number(row[s.key]) || 0;
+                    const yTop = yFor(prevCum + val);
+                    const yBottom = yFor(prevCum);
+                    acc.push({
+                      key: s.key,
+                      color: s.color,
+                      yTop,
+                      h: Math.max(0, yBottom - yTop),
+                      nextCum: prevCum + val,
+                    });
+                    return acc;
+                  }, []);
                   return segments.map((seg) => (
                     <rect
                       key={seg.key}
@@ -519,7 +582,7 @@ export function MultiBarChart({
                       y={seg.yTop}
                       width={barGroupW}
                       height={seg.h}
-                      rx={seg.h > 3 ? 2 : 0}
+                      rx={seg.h > 3 ? 3 : 0}
                       fill={seg.color}
                     />
                   ));
@@ -527,7 +590,10 @@ export function MultiBarChart({
               ) : (
                 series.map((s, sIdx) => {
                   const val = Number(row[s.key]) || 0;
-                  const singleW = Math.max(4, (barGroupW - (series.length - 1) * 3) / series.length);
+                  const singleW = Math.max(
+                    4,
+                    (barGroupW - (series.length - 1) * 3) / series.length
+                  );
                   const x = centerX - barGroupW / 2 + sIdx * (singleW + 3);
                   const yTop = yFor(val);
                   const h = Math.max(0, padTop + plotH - yTop);
@@ -568,22 +634,53 @@ export function MultiBarChart({
             </g>
           );
         })}
+
+        {referenceLines.map((ref, idx) => {
+          if (ref.value <= 0 || ref.value > maxY) return null;
+          const ry = yFor(ref.value);
+          const refColor = ref.color || "#059669";
+          return (
+            <g key={`ref-${idx}`} pointerEvents="none">
+              <line
+                x1={padLeft}
+                x2={width - padRight}
+                y1={ry}
+                y2={ry}
+                stroke={refColor}
+                strokeWidth={1.6}
+                strokeDasharray="6 4"
+              />
+              <text
+                x={width - padRight - 4}
+                y={Math.max(12, ry - 5)}
+                textAnchor="end"
+                fontSize="11"
+                fontWeight="700"
+                fill={refColor}
+              >
+                {ref.label}
+              </text>
+            </g>
+          );
+        })}
       </svg>
 
-      <div style={legendRowStyle}>
-        {series.map((s) => (
-          <div key={s.key} style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: 600 }}>
-            <span style={{ width: 10, height: 10, borderRadius: "3px", backgroundColor: s.color }} />
-            <span>{s.label}</span>
-          </div>
-        ))}
-      </div>
+      {series.length > 1 && (
+        <div style={legendRowStyle}>
+          {series.map((s) => (
+            <div key={s.key} style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: 600 }}>
+              <span style={{ width: 10, height: 10, borderRadius: "3px", backgroundColor: s.color }} />
+              <span>{s.label}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
 // ============================================================================
-// 3. CASH FLOW COMBO CHART (WITH TOUCH SCRUBBING)
+// 3. CASH FLOW COMBO CHART (WITH MINIMALIST EMPTY STATE)
 // ============================================================================
 export function CashFlowComboChart({
   data,
@@ -594,11 +691,15 @@ export function CashFlowComboChart({
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  if (!data || data.length === 0) {
+  const hasActivity = (data || []).some((d) => d.income > 0 || d.expense > 0);
+  if (!data || data.length === 0 || !hasActivity) {
     return (
-      <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.6, fontSize: "0.88rem" }}>
-        No financial records in this period.
-      </div>
+      <EmptyState
+        variant="chart"
+        icon={<BarChart3 size={18} />}
+        title="No income or expenses in this period"
+        description="Sales and operating costs will plot here once recorded."
+      />
     );
   }
 
@@ -666,7 +767,7 @@ export function CashFlowComboChart({
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        style={{ width: "100%", flex: 1, overflow: "visible", touchAction: "pan-y" }}
+        style={{ width: "100%", minHeight: "205px", flex: 1, overflow: "visible", touchAction: "pan-y" }}
         onMouseLeave={() => setHoverIdx(null)}
         onTouchStart={handleTouch}
         onTouchMove={handleTouch}
@@ -684,7 +785,7 @@ export function CashFlowComboChart({
                 strokeDasharray={tv === 0 ? undefined : "4 4"}
                 strokeWidth={tv === 0 ? 1.2 : 1}
               />
-              <text x={padLeft - 8} y={y + 4} textAnchor="end" fontSize="12.5" fontWeight="600" fill="var(--color-text-sub, #64748b)">
+              <text x={padLeft - 8} y={y + 4} textAnchor="end" fontSize="12" fontWeight="600" fill="var(--color-text-sub, #64748b)">
                 {formatCompact(tv)}
               </text>
             </g>
@@ -782,32 +883,39 @@ export function CashFlowComboChart({
 }
 
 // ============================================================================
-// 4. INTERACTIVE DONUT CHART (TAP + HOVER)
+// 4. INTERACTIVE DONUT CHART (TAP + HOVER + MINIMALIST EMPTY STATE)
 // ============================================================================
 export function InteractiveDonutChart({
   data,
   colors,
   formatValueFn,
+  centerLabel = "Total",
+  emptyTitle = "No breakdown data in this period",
 }: {
   data: Array<{ label: string; amount: number; sharePct: number }>;
   colors: string[];
   formatValueFn: (val: number) => string;
+  centerLabel?: string;
+  emptyTitle?: string;
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  const total = data.reduce((acc, item) => acc + item.amount, 0);
+  const total = (data || []).reduce((acc, item) => acc + item.amount, 0);
   if (!data || data.length === 0 || total <= 0) {
-    return (
-      <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.6, fontSize: "0.88rem" }}>
-        No expenses recorded in this period.
-      </div>
-    );
+    return <EmptyState variant="chart" icon={<PieChart size={18} />} title={emptyTitle} />;
   }
 
   const radius = 72;
   const circumference = 2 * Math.PI * radius;
   const computedSlices = data.reduce<
-    Array<{ label: string; amount: number; sharePct: number; dashLength: number; dashOffset: number; nextCum: number }>
+    Array<{
+      label: string;
+      amount: number;
+      sharePct: number;
+      dashLength: number;
+      dashOffset: number;
+      nextCum: number;
+    }>
   >((acc, slice) => {
     const prevCum = acc.length > 0 ? acc[acc.length - 1].nextCum : 0;
     const fraction = slice.amount / total;
@@ -824,7 +932,7 @@ export function InteractiveDonutChart({
 
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-around", gap: "0.85rem", height: "100%", flexWrap: "wrap" }}>
-      <svg viewBox="0 0 200 200" style={{ width: "165px", height: "165px", flexShrink: 0 }}>
+      <svg viewBox="0 0 200 200" style={{ width: "160px", height: "160px", flexShrink: 0 }}>
         {computedSlices.map((slice, idx) => {
           const isHovered = hoverIdx === idx;
 
@@ -836,7 +944,7 @@ export function InteractiveDonutChart({
               r={radius}
               fill="transparent"
               stroke={colors[idx % colors.length]}
-              strokeWidth={isHovered ? 28 : 23}
+              strokeWidth={isHovered ? 27 : 22}
               strokeDasharray={`${slice.dashLength} ${circumference}`}
               strokeDashoffset={slice.dashOffset}
               transform="rotate(-90 100 100)"
@@ -849,14 +957,14 @@ export function InteractiveDonutChart({
         })}
 
         <text x="100" y="94" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--color-text-sub, #64748b)">
-          {activeSlice ? activeSlice.label.slice(0, 16) : "Total Spend"}
+          {activeSlice ? activeSlice.label.slice(0, 16) : centerLabel}
         </text>
         <text x="100" y="114" textAnchor="middle" fontSize="13.5" fontWeight="800" fill="var(--color-text-main, #0f172a)">
           {activeSlice ? `${activeSlice.sharePct}%` : formatValueFn(total)}
         </text>
       </svg>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem", flex: 1, minWidth: "160px" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem", flex: 1, minWidth: "155px" }}>
         {data.map((slice, idx) => (
           <button
             key={slice.label}
@@ -903,8 +1011,12 @@ export function HorizontalCategoryBars({
   data: Array<{ cohort: string; count: number }>;
   color?: string;
 }) {
+  const total = (data || []).reduce((acc, d) => acc + d.count, 0);
+  if (!data || data.length === 0 || total <= 0) {
+    return <EmptyState variant="chart" title="No active livestock age records" />;
+  }
+
   const maxCount = Math.max(...data.map((d) => d.count), 1);
-  const total = data.reduce((acc, d) => acc + d.count, 0);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: "0.85rem", height: "100%", padding: "0.25rem 0" }}>
@@ -923,7 +1035,7 @@ export function HorizontalCategoryBars({
             <div
               style={{
                 width: "100%",
-                height: "12px",
+                height: "11px",
                 borderRadius: "99px",
                 backgroundColor: "var(--color-bg)",
                 border: "1px solid var(--color-border)",
@@ -943,6 +1055,448 @@ export function HorizontalCategoryBars({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// ============================================================================
+// 6. SEGMENTED PROPORTION BAR (HERD BREADTH & TIER SHARE)
+// ============================================================================
+export function SegmentedProportionBar({
+  segments,
+}: {
+  segments: Array<{ label: string; value: number; color: string; subText?: string }>;
+}) {
+  const total = segments.reduce((acc, s) => acc + Math.max(0, s.value), 0);
+  if (total <= 0) return null;
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem", width: "100%" }}>
+      <div
+        style={{
+          display: "flex",
+          width: "100%",
+          height: "11px",
+          borderRadius: "99px",
+          overflow: "hidden",
+          backgroundColor: "var(--color-bg)",
+          gap: "2px",
+        }}
+      >
+        {segments
+          .filter((s) => s.value > 0)
+          .map((seg) => (
+            <div
+              key={seg.label}
+              title={`${seg.label}: ${seg.value}`}
+              style={{
+                width: `${(seg.value / total) * 100}%`,
+                backgroundColor: seg.color,
+                transition: "width 0.25s ease",
+              }}
+            />
+          ))}
+      </div>
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem 1rem", fontSize: "0.77rem" }}>
+        {segments.map((seg) => (
+          <span
+            key={seg.label}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              color: "var(--color-text-sub)",
+            }}
+          >
+            <span
+              style={{
+                width: "8px",
+                height: "8px",
+                borderRadius: "50%",
+                backgroundColor: seg.color,
+                flexShrink: 0,
+              }}
+            />
+            <span>
+              <strong style={{ color: "var(--color-text-main)" }} className="tabular-nums">
+                {seg.value}
+              </strong>{" "}
+              {seg.label}
+              {seg.subText ? ` (${seg.subText})` : ""}
+            </span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 7. RANKED COW YIELD BULLET CHART (WITH ELITE & MID TARGET LINES + PRIOR TICK)
+// ============================================================================
+export function CowRankingThresholdChart({
+  cows,
+  eliteThreshold,
+  midThreshold,
+}: {
+  cows: CowPerformanceRow[];
+  eliteThreshold: number;
+  midThreshold: number;
+}) {
+  if (!cows || cows.length === 0) {
+    return (
+      <EmptyState
+        variant="chart"
+        title="No cow yields recorded yet"
+        description="Once milk is logged, each cow's output will plot against your tier targets."
+      />
+    );
+  }
+
+  const maxVal = Math.max(
+    ...cows.map((c) => Math.max(c.totalLiters, c.prevTotalLiters)),
+    eliteThreshold * 1.15,
+    10
+  );
+  const elitePct = Math.min(98, (eliteThreshold / maxVal) * 100);
+  const midPct = Math.min(96, (midThreshold / maxVal) * 100);
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+      {/* Threshold Legend Header */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "0.5rem",
+          fontSize: "0.74rem",
+          color: "var(--color-text-sub)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "0.85rem", flexWrap: "wrap" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+            <span style={{ width: 9, height: 9, borderRadius: "2px", backgroundColor: "#059669" }} />
+            Elite ({eliteThreshold} L+)
+          </span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+            <span style={{ width: 9, height: 9, borderRadius: "2px", backgroundColor: "#2563eb" }} />
+            Mid-Range ({midThreshold} L+)
+          </span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+            <span style={{ width: 9, height: 9, borderRadius: "2px", backgroundColor: "#64748b" }} />
+            Lower
+          </span>
+        </div>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+          <span
+            style={{
+              width: "2px",
+              height: "11px",
+              backgroundColor: "var(--color-text-main)",
+              display: "inline-block",
+            }}
+          />
+          Prior period mark
+        </span>
+      </div>
+
+      <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+        {cows.map((cow) => {
+          const widthPct = Math.max(1.5, (cow.totalLiters / maxVal) * 100);
+          const prevPct = cow.prevTotalLiters > 0 ? (cow.prevTotalLiters / maxVal) * 100 : null;
+          const barColor = cow.isCriticalLow
+            ? "#ef4444"
+            : cow.tier === "ELITE"
+              ? "#059669"
+              : cow.tier === "MID"
+                ? "#2563eb"
+                : "#64748b";
+
+          return (
+            <div
+              key={cow.id}
+              style={{
+                display: "grid",
+                gridTemplateColumns: "minmax(88px, 125px) 1fr minmax(56px, auto)",
+                alignItems: "center",
+                gap: "0.6rem",
+                fontSize: "0.8rem",
+              }}
+            >
+              <Link
+                href={`/herd/${cow.id}`}
+                style={{
+                  fontWeight: 700,
+                  color: "var(--color-text-main)",
+                  textDecoration: "none",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                <span style={{ color: "var(--color-text-sub)", marginRight: "4px" }}>
+                  #{cow.rank}
+                </span>
+                {cow.name}
+              </Link>
+
+              <div
+                style={{
+                  position: "relative",
+                  height: "16px",
+                  borderRadius: "6px",
+                  backgroundColor: "var(--color-bg)",
+                  border: "1px solid var(--color-border)",
+                }}
+              >
+                {/* Mid-Range Threshold Dashed Line */}
+                <div
+                  title={`Mid-Range: ${midThreshold} L`}
+                  style={{
+                    position: "absolute",
+                    left: `${midPct}%`,
+                    top: -2,
+                    bottom: -2,
+                    borderLeft: "1px dashed rgba(37, 99, 235, 0.45)",
+                    pointerEvents: "none",
+                  }}
+                />
+                {/* Elite Threshold Dashed Line */}
+                <div
+                  title={`Elite Target: ${eliteThreshold} L`}
+                  style={{
+                    position: "absolute",
+                    left: `${elitePct}%`,
+                    top: -2,
+                    bottom: -2,
+                    borderLeft: "1.5px dashed #059669",
+                    pointerEvents: "none",
+                  }}
+                />
+                {/* Current Period Bar */}
+                <div
+                  style={{
+                    width: `${widthPct}%`,
+                    height: "100%",
+                    borderRadius: "5px",
+                    backgroundColor: barColor,
+                    opacity: 0.9,
+                    transition: "width 0.25s ease",
+                  }}
+                />
+                {/* Prior Period Tick */}
+                {prevPct !== null && (
+                  <div
+                    title={`Prior period: ${cow.prevTotalLiters} L`}
+                    style={{
+                      position: "absolute",
+                      left: `${Math.min(99.5, prevPct)}%`,
+                      top: "-3px",
+                      bottom: "-3px",
+                      width: "2.5px",
+                      borderRadius: "2px",
+                      backgroundColor: "var(--color-text-main)",
+                    }}
+                  />
+                )}
+              </div>
+
+              <div
+                className="tabular-nums"
+                style={{ textAlign: "right", fontWeight: 800, color: "var(--color-text-main)" }}
+              >
+                {cow.totalLiters} L
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 8. DIVERGING GAINS VS DROPS CHART ("TUG OF WAR" MASKING VISUAL)
+// ============================================================================
+export function DivergingChangeChart({ cows }: { cows: CowPerformanceRow[] }) {
+  const activeChanges = (cows || [])
+    .filter((c) => Math.abs(c.deltaLiters) >= 0.1 && (c.prevTotalLiters > 0 || c.totalLiters > 0))
+    .sort((a, b) => b.deltaLiters - a.deltaLiters);
+
+  if (activeChanges.length === 0) {
+    return (
+      <EmptyState
+        variant="chart"
+        title="No period-over-period changes yet"
+        description="Appears once cows have yields in both the current and prior period."
+      />
+    );
+  }
+
+  const maxAbs = Math.max(...activeChanges.map((c) => Math.abs(c.deltaLiters)), 5);
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.48rem" }}>
+      {activeChanges.slice(0, 14).map((cow) => {
+        const isPos = cow.deltaLiters >= 0;
+        const halfWidthPct = Math.min(50, (Math.abs(cow.deltaLiters) / maxAbs) * 48);
+
+        return (
+          <div
+            key={cow.id}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "minmax(80px, 110px) 1fr minmax(58px, auto)",
+              alignItems: "center",
+              gap: "0.55rem",
+              fontSize: "0.79rem",
+            }}
+          >
+            <span
+              style={{
+                fontWeight: 600,
+                color: "var(--color-text-main)",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {cow.name}
+            </span>
+
+            <div
+              style={{
+                position: "relative",
+                height: "14px",
+                borderRadius: "5px",
+                backgroundColor: "var(--color-bg)",
+              }}
+            >
+              {/* Center Zero Line */}
+              <div
+                style={{
+                  position: "absolute",
+                  left: "50%",
+                  top: -2,
+                  bottom: -2,
+                  width: "1.5px",
+                  backgroundColor: "var(--color-border)",
+                }}
+              />
+              <div
+                style={{
+                  position: "absolute",
+                  top: "2px",
+                  bottom: "2px",
+                  left: isPos ? "50%" : `${50 - halfWidthPct}%`,
+                  width: `${Math.max(1.5, halfWidthPct)}%`,
+                  borderRadius: "3px",
+                  backgroundColor: isPos ? "#10b981" : "#ef4444",
+                }}
+              />
+            </div>
+
+            <span
+              className="tabular-nums"
+              style={{
+                textAlign: "right",
+                fontWeight: 800,
+                color: isPos ? "#059669" : "#ef4444",
+              }}
+            >
+              {isPos ? `+${cow.deltaLiters}` : cow.deltaLiters} L
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ============================================================================
+// 9. UNIT ECONOMICS PER-LITER MARGIN VISUAL
+// ============================================================================
+export function UnitEconomicsComparison({
+  pricePerLiter,
+  costPerLiter,
+  netMarginPerLiter,
+  currency,
+}: {
+  pricePerLiter: number | null;
+  costPerLiter: number | null;
+  netMarginPerLiter: number | null;
+  currency: string;
+}) {
+  if (pricePerLiter === null && costPerLiter === null) {
+    return (
+      <EmptyState
+        variant="compact"
+        title="Per-liter economics unavailable"
+        description="Log milk yields and milk sales/expenses in this period to compare price vs cost per liter."
+      />
+    );
+  }
+
+  const maxBar = Math.max(pricePerLiter || 0, costPerLiter || 0, 1);
+  const priceW = pricePerLiter !== null ? (pricePerLiter / maxBar) * 100 : 0;
+  const costW = costPerLiter !== null ? (costPerLiter / maxBar) * 100 : 0;
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem" }}>
+          <span style={{ fontWeight: 600, color: "var(--color-text-sub)" }}>
+            Average Selling Price / Liter
+          </span>
+          <strong className="tabular-nums">
+            {pricePerLiter !== null ? `${currency} ${pricePerLiter}` : "No milk sales"}
+          </strong>
+        </div>
+        <div style={{ height: "12px", borderRadius: "99px", background: "var(--color-bg)", overflow: "hidden" }}>
+          <div style={{ width: `${priceW}%`, height: "100%", borderRadius: "99px", background: "#10b981" }} />
+        </div>
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem" }}>
+          <span style={{ fontWeight: 600, color: "var(--color-text-sub)" }}>
+            Production Cost / Liter
+          </span>
+          <strong className="tabular-nums">
+            {costPerLiter !== null ? `${currency} ${costPerLiter}` : "No costs"}
+          </strong>
+        </div>
+        <div style={{ height: "12px", borderRadius: "99px", background: "var(--color-bg)", overflow: "hidden" }}>
+          <div style={{ width: `${costW}%`, height: "100%", borderRadius: "99px", background: "#f59e0b" }} />
+        </div>
+      </div>
+
+      {netMarginPerLiter !== null && (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: "0.65rem 0.85rem",
+            borderRadius: "11px",
+            backgroundColor: "var(--color-bg)",
+            border: "1px solid var(--color-border)",
+            fontSize: "0.84rem",
+          }}
+        >
+          <span style={{ fontWeight: 600 }}>Net Margin per Liter</span>
+          <strong
+            className="tabular-nums"
+            style={{ color: netMarginPerLiter >= 0 ? "#059669" : "#ef4444" }}
+          >
+            {netMarginPerLiter >= 0 ? "+" : ""}
+            {currency} {netMarginPerLiter} / L
+          </strong>
+        </div>
+      )}
     </div>
   );
 }

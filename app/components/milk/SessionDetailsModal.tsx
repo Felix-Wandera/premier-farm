@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Save, Trash2, Clock, Check, Edit2, Loader2 } from "lucide-react";
+import { X, Trash2, Clock, Check, Edit2, Loader2 } from "lucide-react";
 import { getSessionMilkLogs, updateSingleMilkLog, deleteSingleMilkLog } from "@/actions/milk.actions";
 import { useToast } from "../ui/Toast";
 import ConfirmationModal from "../ui/ConfirmationModal";
@@ -20,6 +20,8 @@ interface SessionDetailsModalProps {
 interface MilkLogRow {
   id: string;
   amountLiters: number;
+  isSpillage?: boolean;
+  notes?: string | null;
   animalId: string;
   tagNumber: string | null;
   name: string;
@@ -27,31 +29,31 @@ interface MilkLogRow {
   recordedBy: string;
 }
 
-export default function SessionDetailsModal({
-  isOpen,
+function SessionDetailsInner({
   onClose,
   sessionDate,
   sessionName,
   onUpdated,
-}: SessionDetailsModalProps) {
+}: Omit<SessionDetailsModalProps, "isOpen">) {
   const [logs, setLogs] = useState<MilkLogRow[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState<string>("");
   const [isSaving, setIsSaving] = useState(false);
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
   const [deletingLog, setDeletingLog] = useState<{ id: string; label: string } | null>(null);
-  const [outlierState, setOutlierState] = useState<{ logId: string; warnings: string[]; canOverride: boolean } | null>(null);
+  const [outlierState, setOutlierState] = useState<{
+    logId: string;
+    warnings: string[];
+    canOverride: boolean;
+  } | null>(null);
 
   const { hasPermission } = useAuth();
   const canManageHistory = hasPermission("milk:manage_history");
   const toast = useToast();
 
   useEffect(() => {
-    if (!isOpen || !sessionDate) return;
-
     let mounted = true;
-    setLoading(true);
 
     getSessionMilkLogs(sessionDate, sessionName).then((res) => {
       if (!mounted) return;
@@ -59,16 +61,14 @@ export default function SessionDetailsModal({
       if (res.success) {
         setLogs(res.data);
       } else {
-        toast(res.message, "error");
+        toast(res.message || "Failed to load session.", "error");
       }
     });
 
     return () => {
       mounted = false;
     };
-  }, [isOpen, sessionDate, sessionName]);
-
-  if (!isOpen) return null;
+  }, [sessionDate, sessionName, toast]);
 
   const totalLiters = logs.reduce((sum, l) => sum + l.amountLiters, 0);
 
@@ -79,13 +79,13 @@ export default function SessionDetailsModal({
 
   const handleSaveEdit = async (logId: string, overrideWarnings = false) => {
     const val = parseFloat(editValue);
-    if (isNaN(val) || val <= 0 || val > 60) {
-      toast("Please enter a valid yield between 0.1 and 60 Liters.", "error");
+    if (isNaN(val) || val < 0 || val > 60) {
+      toast("Please enter a valid yield between 0 and 60 Liters.", "error");
       return;
     }
 
     setIsSaving(true);
-    const res: any = await updateSingleMilkLog(logId, val, overrideWarnings);
+    const res = await updateSingleMilkLog(logId, val, overrideWarnings);
     setIsSaving(false);
 
     if (res.code === "OUTLIER_WARNING" && res.warnings) {
@@ -221,14 +221,29 @@ export default function SessionDetailsModal({
                   }}
                 >
                   <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
                       <span style={{ fontWeight: 700, fontSize: "0.95rem" }}>{log.name || log.tagNumber}</span>
                       {log.tagNumber && log.name && (
                         <span style={{ fontSize: "0.85rem", opacity: 0.75 }}>#{log.tagNumber}</span>
                       )}
+                      {log.isSpillage && (
+                        <span
+                          style={{
+                            fontSize: "0.68rem",
+                            fontWeight: 700,
+                            padding: "1px 7px",
+                            borderRadius: "99px",
+                            backgroundColor: "rgba(239, 68, 68, 0.14)",
+                            color: "#ef4444",
+                          }}
+                        >
+                          Spillage
+                        </span>
+                      )}
                     </div>
-                    <div style={{ fontSize: "0.75rem", opacity: 0.6, marginTop: "2px" }}>
+                    <div style={{ fontSize: "0.75rem", opacity: 0.65, marginTop: "2px" }}>
                       Milker: {log.recordedBy}
+                      {log.notes ? ` • ${log.notes}` : ""}
                     </div>
                   </div>
 
@@ -381,5 +396,24 @@ export default function SessionDetailsModal({
         }}
       />
     </div>
+  );
+}
+
+export default function SessionDetailsModal({
+  isOpen,
+  onClose,
+  sessionDate,
+  sessionName,
+  onUpdated,
+}: SessionDetailsModalProps) {
+  if (!isOpen || !sessionDate) return null;
+  return (
+    <SessionDetailsInner
+      key={`${sessionDate}:${sessionName}`}
+      onClose={onClose}
+      sessionDate={sessionDate}
+      sessionName={sessionName}
+      onUpdated={onUpdated}
+    />
   );
 }
