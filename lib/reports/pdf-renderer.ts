@@ -53,10 +53,7 @@ async function launchChromiumBrowser(): Promise<Browser> {
 
   // Fallback for Linux serverless / container deployments using @sparticuz/chromium
   try {
-    const pkgName = "@sparticuz/chromium";
-    const chromiumMod = (await import(/* webpackIgnore: true */ pkgName)) as {
-      default: { executablePath: () => Promise<string>; args: string[] };
-    };
+    const chromiumMod = await import("@sparticuz/chromium");
     const chromium = chromiumMod.default;
     const execPath = await chromium.executablePath();
     return await puppeteer.launch({

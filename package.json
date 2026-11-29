@@ -17,6 +17,7 @@
     "@google/generative-ai": "^0.24.1",
     "@prisma/adapter-pg": "^7.7.0",
     "@prisma/client": "^7.7.0",
+    "@sparticuz/chromium": "^147.0.0",
     "@types/nodemailer": "^8.0.0",
     "@types/web-push": "^3.6.4",
     "bcryptjs": "^3.0.3",
