@@ -32,9 +32,21 @@ export function buildRanchReportContext(params: {
   ai: RanchAiOutput | null;
   preparedByName: string;
   preparedByRole: string;
+  isImageMode?: boolean;
 }): RanchReportTemplateContext {
-  const { data, sections, ai, preparedByName, preparedByRole } = params;
+  const { data, sections, ai, preparedByName, preparedByRole, isImageMode = false } = params;
   const currency = data.meta.currencySymbol || "KES";
+
+  const previousPeriodLabel =
+    data.meta.cadence === "weekly"
+      ? "Previous Week"
+      : data.meta.cadence === "monthly"
+        ? "Previous Month"
+        : data.meta.cadence === "quarterly"
+          ? "Previous Quarter"
+          : data.meta.cadence === "yearly"
+            ? "Previous Year"
+            : "Previous Period";
 
   const hasFinancesSection =
     sections.includeFinances && data.meta.canViewFinances && data.finances !== null;
@@ -199,6 +211,8 @@ export function buildRanchReportContext(params: {
     generatedAtEat,
     currency,
     cadence: data.meta.cadence,
+    previousPeriodLabel,
+    isImageMode,
     data,
     sections,
     ai,

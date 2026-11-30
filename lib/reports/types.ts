@@ -7,6 +7,7 @@ import type {
 } from "@/lib/analytics/types";
 
 export const ReportSectionsSchema = z.object({
+  includeCoverPage: z.boolean().default(true),
   includeMilkLeaderboard: z.boolean().default(true),
   includeVisualDiagnostics: z.boolean().default(true),
   includeFinances: z.boolean().default(true),
@@ -17,12 +18,17 @@ export const ReportSectionsSchema = z.object({
 
 export type ReportSectionsConfig = z.infer<typeof ReportSectionsSchema>;
 
+export const ReportOutputFormatSchema = z.enum(["pdf", "images"]).default("pdf");
+export type ReportOutputFormat = z.infer<typeof ReportOutputFormatSchema>;
+
 export const GeneratePdfReportRequestSchema = z.object({
+  format: ReportOutputFormatSchema,
   cadence: z.enum(["weekly", "monthly", "quarterly", "yearly", "custom"]).default("weekly"),
   offset: z.number().int().min(-60).max(0).default(-1),
   from: z.string().optional(),
   to: z.string().optional(),
   sections: ReportSectionsSchema.default({
+    includeCoverPage: true,
     includeMilkLeaderboard: true,
     includeVisualDiagnostics: true,
     includeFinances: true,
@@ -77,6 +83,8 @@ export interface RanchReportTemplateContext {
   generatedAtEat: string;
   currency: string;
   cadence: CadenceMode;
+  previousPeriodLabel: string;
+  isImageMode: boolean;
   data: AnalyticsDashboardData;
   sections: ReportSectionsConfig;
   ai: RanchAiOutput | null;

@@ -5,7 +5,10 @@ import { GeneratePdfReportRequestSchema } from "@/lib/reports/types";
 import { generateRanchAiInsights } from "@/lib/reports/ranch-ai-engine";
 import { buildRanchReportContext } from "@/lib/reports/pagination";
 import { renderRanchReportHtml } from "@/lib/reports/template-engine";
-import { renderHtmlToPdfBuffer } from "@/lib/reports/pdf-renderer";
+import {
+  renderHtmlToImageZipBuffer,
+  renderHtmlToPdfBuffer,
+} from "@/lib/reports/pdf-renderer";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -40,7 +43,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { cadence, offset, from, to, sections } = parsed.data;
+    const { format, cadence, offset, from, to, sections } = parsed.data;
     const canViewFinances = authCtx.hasPermission("finances:view");
 
     // Enforce RBAC on finances section server-side
@@ -50,6 +53,7 @@ export async function POST(request: Request) {
     };
 
     const anySectionSelected =
+      safeSections.includeCoverPage ||
       safeSections.includeMilkLeaderboard ||
       safeSections.includeVisualDiagnostics ||
       safeSections.includeFinances ||
@@ -95,11 +99,36 @@ export async function POST(request: Request) {
       ai,
       preparedByName,
       preparedByRole: authCtx.tenantRole,
+      isImageMode: format === "images",
     });
 
     const html = await renderRanchReportHtml(context);
 
-    // 4. Render A4 PDF via headless Chromium
+    const cadenceSlug = data.meta.cadenceShortLabel.replace(/\s+/g, "_");
+    const safeFrom = data.meta.from.replace(/[^0-9-]/g, "");
+    const safeTo = data.meta.to.replace(/[^0-9-]/g, "");
+
+    // 4. Render either A4 PDF or 2x Retina PNG .zip via headless Chromium
+    if (format === "images") {
+      const zipBuffer = await renderHtmlToImageZipBuffer({
+        html,
+        brandName: context.brandName,
+        periodLabel: data.meta.periodLabel,
+        generatedAtEat: context.generatedAtEat,
+      });
+
+      const zipFileName = `Premier_Ranch_Kitale_${cadenceSlug}_Images_${safeFrom}_to_${safeTo}.zip`;
+
+      return new NextResponse(new Uint8Array(zipBuffer), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/zip",
+          "Content-Disposition": `attachment; filename="${zipFileName}"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
     const pdfBuffer = await renderHtmlToPdfBuffer({
       html,
       brandName: context.brandName,
@@ -107,9 +136,6 @@ export async function POST(request: Request) {
       generatedAtEat: context.generatedAtEat,
     });
 
-    const cadenceSlug = data.meta.cadenceShortLabel.replace(/\s+/g, "_");
-    const safeFrom = data.meta.from.replace(/[^0-9-]/g, "");
-    const safeTo = data.meta.to.replace(/[^0-9-]/g, "");
     const fileName = `Premier_Ranch_Kitale_${cadenceSlug}_Report_${safeFrom}_to_${safeTo}.pdf`;
 
     return new NextResponse(new Uint8Array(pdfBuffer), {

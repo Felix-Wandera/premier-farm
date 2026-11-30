@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   FileText,
+  Images,
   Calendar,
   Check,
   Loader2,
@@ -14,7 +15,7 @@ import ResponsiveSheet from "../ui/ResponsiveSheet";
 import styles from "../../(dashboard)/analytics/page.module.css";
 import { buildPeriodOptions, resolveCadenceRange } from "@/lib/analytics/cadence";
 import type { CadenceMode } from "@/lib/analytics/types";
-import type { ReportSectionsConfig } from "@/lib/reports/types";
+import type { ReportOutputFormat, ReportSectionsConfig } from "@/lib/reports/types";
 import { useToast } from "../ui/Toast";
 
 const CADENCE_CHOICES: Array<{ value: CadenceMode; label: string }> = [
@@ -41,12 +42,14 @@ function GenerateReportForm({
   onClose: () => void;
 }) {
   const toast = useToast();
+  const [format, setFormat] = useState<ReportOutputFormat>("pdf");
   const [cadence, setCadence] = useState<CadenceMode>(initialCadence);
   const [offset, setOffset] = useState<number>(initialOffset);
   const [customFrom, setCustomFrom] = useState<string>(initialFrom);
   const [customTo, setCustomTo] = useState<string>(initialTo);
 
   const [sections, setSections] = useState<ReportSectionsConfig>({
+    includeCoverPage: true,
     includeMilkLeaderboard: true,
     includeVisualDiagnostics: true,
     includeFinances: canViewFinances,
@@ -86,9 +89,13 @@ function GenerateReportForm({
     if (sections.includeAiInsights) {
       steps.push("Drafting executive briefing & action plan");
     }
-    steps.push("Rendering A4 PDF document & charts");
+    steps.push(
+      format === "images"
+        ? "Rendering PNG page images & packaging .zip archive"
+        : "Rendering A4 PDF document & charts"
+    );
     return steps;
-  }, [sections.includeAiInsights]);
+  }, [sections.includeAiInsights, format]);
 
   const activeStepIndex = useMemo(() => {
     if (progressSteps.length === 2) {
@@ -105,6 +112,7 @@ function GenerateReportForm({
   };
 
   const anySelected =
+    sections.includeCoverPage ||
     sections.includeMilkLeaderboard ||
     sections.includeVisualDiagnostics ||
     (canViewFinances && sections.includeFinances) ||
@@ -141,6 +149,7 @@ function GenerateReportForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          format,
           cadence,
           offset,
           from: cadence === "custom" ? customFrom : undefined,
@@ -168,9 +177,11 @@ function GenerateReportForm({
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") || "";
       const filenameMatch = disposition.match(/filename="([^"]+)"/i);
-      const fileName =
-        filenameMatch?.[1] ||
-        `Premier_Ranch_Kitale_${previewWindow.cadenceShortLabel}_Report.pdf`;
+      const fallbackName =
+        format === "images"
+          ? `Premier_Ranch_Kitale_${previewWindow.cadenceShortLabel}_Images.zip`
+          : `Premier_Ranch_Kitale_${previewWindow.cadenceShortLabel}_Report.pdf`;
+      const fileName = filenameMatch?.[1] || fallbackName;
 
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -181,7 +192,12 @@ function GenerateReportForm({
       a.remove();
       window.URL.revokeObjectURL(url);
 
-      toast("PDF report generated and downloaded.", "success");
+      toast(
+        format === "images"
+          ? "Report page images (.zip) downloaded."
+          : "PDF report generated and downloaded.",
+        "success"
+      );
       setIsGenerating(false);
       onClose();
     } catch (err: unknown) {
@@ -199,9 +215,15 @@ function GenerateReportForm({
     visible: boolean;
   }> = [
     {
+      key: "includeCoverPage",
+      title: "Cover Page & Table of Contents",
+      desc: "Branded title dossier, executive highlights strip, and report directory",
+      visible: true,
+    },
+    {
       key: "includeMilkLeaderboard",
       title: "Ranked Cow Milk Leaderboard & Tiers",
-      desc: "Elite, Mid-Range, and Lower rankings with prior-period comparisons",
+      desc: "Elite, Mid-Range, and Lower rankings with previous-period variance",
       visible: true,
     },
     {
@@ -244,11 +266,19 @@ function GenerateReportForm({
       size="md"
       title={
         <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-          <FileText size={19} color="var(--color-primary)" />
+          {format === "images" ? (
+            <Images size={19} color="var(--color-primary)" />
+          ) : (
+            <FileText size={19} color="var(--color-primary)" />
+          )}
           <span>{isGenerating ? "Generating Report" : "Generate Report"}</span>
         </span>
       }
-      subtitle="Premier Ranch Kitale • A4 PDF Report"
+      subtitle={
+        format === "images"
+          ? "Premier Ranch Kitale • PNG Page Images (.zip)"
+          : "Premier Ranch Kitale • A4 PDF Report"
+      }
       footer={
         !isGenerating ? (
           <div style={{ display: "flex", gap: "0.6rem", alignItems: "center" }}>
@@ -268,7 +298,7 @@ function GenerateReportForm({
               style={{ flex: 1.8 }}
             >
               <Download size={16} />
-              <span>Generate Report</span>
+              <span>{format === "images" ? "Download Images (.zip)" : "Generate Report"}</span>
             </button>
           </div>
         ) : (
@@ -287,7 +317,11 @@ function GenerateReportForm({
           <div className={styles.reportLoadingOrb}>
             <Loader2 size={30} className="animate-spin" />
           </div>
-          <h3 className={styles.reportLoadingTitle}>Building your A4 PDF Report</h3>
+          <h3 className={styles.reportLoadingTitle}>
+            {format === "images"
+              ? "Capturing Report Page Images"
+              : "Building your A4 PDF Report"}
+          </h3>
           <p className={styles.reportLoadingSub}>
             {previewWindow.cadenceShortLabel} Report &bull; {previewWindow.periodLabel}
           </p>
@@ -327,14 +361,45 @@ function GenerateReportForm({
           </div>
 
           <p className={styles.reportLoadingHint}>
-            Your PDF will download automatically once rendering finishes.
+            {format === "images"
+              ? "Your .zip archive of PNG pages will download automatically once ready."
+              : "Your PDF will download automatically once rendering finishes."}
           </p>
         </div>
       ) : (
         <div className={styles.sheetStack}>
-          {/* 1. Cadence Selection */}
+          {/* 1. Output Format */}
           <div>
-            <div className={styles.sheetFieldLabel}>1. Select Timeframe</div>
+            <div className={styles.sheetFieldLabel}>1. Output Format</div>
+            <div className={styles.sheetQuickGrid}>
+              <button
+                type="button"
+                onClick={() => setFormat("pdf")}
+                className={`${styles.sheetQuickBtn} ${
+                  format === "pdf" ? styles.sheetQuickBtnActive : ""
+                }`}
+                style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px" }}
+              >
+                <FileText size={15} />
+                <span>PDF Document</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormat("images")}
+                className={`${styles.sheetQuickBtn} ${
+                  format === "images" ? styles.sheetQuickBtnActive : ""
+                }`}
+                style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px" }}
+              >
+                <Images size={15} />
+                <span>Page Images (.zip)</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 2. Cadence Selection */}
+          <div>
+            <div className={styles.sheetFieldLabel}>2. Select Timeframe</div>
             <div className={styles.reportCadenceRow}>
               {CADENCE_CHOICES.map((c) => (
                 <button
@@ -351,9 +416,9 @@ function GenerateReportForm({
             </div>
           </div>
 
-          {/* 2. Period Selection */}
+          {/* 3. Period Selection */}
           <div>
-            <div className={styles.sheetFieldLabel}>2. Choose Period</div>
+            <div className={styles.sheetFieldLabel}>3. Choose Period</div>
             {cadence !== "custom" ? (
               <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem" }}>
                 {(cadence === "weekly" || cadence === "monthly") && (
@@ -383,7 +448,7 @@ function GenerateReportForm({
                   className={styles.sheetPeriodSelect}
                   value={offset}
                   onChange={(e) => setOffset(Number(e.target.value))}
-                  aria-label="Select reporting period for PDF"
+                  aria-label="Select reporting period"
                 >
                   {periodOptions.map((opt) => (
                     <option key={opt.offset} value={opt.offset}>
@@ -423,9 +488,9 @@ function GenerateReportForm({
             </div>
           </div>
 
-          {/* 3. Report Scope Checkboxes */}
+          {/* 4. Report Scope Checkboxes */}
           <div>
-            <div className={styles.sheetFieldLabel}>3. Sections to Include</div>
+            <div className={styles.sheetFieldLabel}>4. Sections to Include</div>
             <div className={styles.reportCheckList}>
               {sectionItems
                 .filter((item) => item.visible)

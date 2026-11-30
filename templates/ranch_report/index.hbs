@@ -9,9 +9,11 @@
       margin: 16mm 16mm 18mm 16mm;
     }
 
+    {{#if sections.includeCoverPage}}
     @page :first {
       margin: 0;
     }
+    {{/if}}
 
     * {
       box-sizing: border-box;
@@ -29,7 +31,7 @@
       line-height: 1.5;
     }
 
-    /* Full-bleed Page 1 Cover */
+    /* Full-bleed Page 1 Cover (PDF mode) */
     .cover-page {
       width: 210mm;
       height: 297mm;
@@ -52,6 +54,36 @@
     .report-section:first-of-type {
       page-break-before: auto;
       break-before: auto;
+    }
+
+    /* Natural Content-Fitted Image Mode (Option 1 — 794px width x 2x DPI = 1588px PNG) */
+    body.image-mode {
+      width: 794px;
+      background: #FFFFFF;
+    }
+
+    body.image-mode [data-export-page] {
+      width: 794px;
+      height: auto;
+      min-height: 0;
+      padding: 34px 38px 26px 38px;
+      background: #FFFFFF;
+      overflow: visible;
+      page-break-before: auto;
+      page-break-after: auto;
+      break-before: auto;
+      break-after: auto;
+    }
+
+    .image-page-footer {
+      margin-top: 20px;
+      padding-top: 8px;
+      border-top: 1px solid #E2E8F0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 7.5pt;
+      color: #64748B;
     }
 
     /* Typography & Section Headings */
@@ -596,12 +628,13 @@
     }
   </style>
 </head>
-<body>
+<body class="{{#if isImageMode}}image-mode{{/if}}">
 
   <!-- =================================================================== -->
-  <!-- PAGE 1: COVER & EXECUTIVE DOSSIER                                   -->
+  <!-- PAGE 1: COVER & EXECUTIVE DOSSIER (OPTIONAL)                        -->
   <!-- =================================================================== -->
-  <div class="cover-page">
+  {{#if sections.includeCoverPage}}
+  <div class="cover-page" data-export-page="Cover">
     <div>
       <div class="brand-bar">
         <div>
@@ -694,11 +727,12 @@
       </div>
     </div>
   </div>
+  {{/if}}
 
   <!-- =================================================================== -->
   <!-- SECTION 1: RANCH HEALTH SCORECARD & EXECUTIVE BRIEFING              -->
   <!-- =================================================================== -->
-  <div class="report-section">
+  <div class="report-section" data-export-page="Scorecard_Briefing">
     <div class="section-header">
       <div class="section-kicker">{{brandName}} &bull; {{data.meta.periodLabel}}</div>
       <h2 class="section-h2">Ranch Health Scorecard &amp; Executive Briefing</h2>
@@ -819,14 +853,14 @@
   {{#if sections.includeMilkLeaderboard}}
   {{#if leaderboardPages.length}}
     {{#each leaderboardPages}}
-    <div class="report-section">
+    <div class="report-section" data-export-page="Milk_Leaderboard{{#if (gt this.totalParts 1)}}_Part_{{this.pageIndex}}{{/if}}">
       <div class="section-header">
         <div class="section-kicker">{{../brandName}} &bull; Milk Production</div>
         <h2 class="section-h2">
           Ranked Cow Milk Leaderboard
           {{#if (gt this.totalParts 1)}}(Part {{this.pageIndex}} of {{this.totalParts}}){{/if}}
         </h2>
-        <p class="section-lead">{{../data.meta.periodLabel}} &bull; {{../data.meta.varianceColumnLabel}}</p>
+        <p class="section-lead">{{../data.meta.periodLabel}} &bull; {{../data.meta.comparisonLabel}}</p>
       </div>
 
       {{#if this.isFirst}}
@@ -856,10 +890,8 @@
             <th>Cow</th>
             <th>Tier</th>
             <th>Output</th>
-            <th>Prior</th>
-            <th>{{../data.meta.varianceColumnLabel}}</th>
-            <th>Avg / Day</th>
-            <th>Signals</th>
+            <th>{{../previousPeriodLabel}}</th>
+            <th>Variance</th>
           </tr>
         </thead>
         <tbody>
@@ -871,8 +903,6 @@
             <td><strong>{{this.totalLiters}} L</strong></td>
             <td>{{#if (gt this.prevTotalLiters 0)}}{{this.prevTotalLiters}} L{{else}}&mdash;{{/if}}</td>
             <td><span class="{{deltaClass this.deltaLiters}}">{{signedLiters this.deltaLiters}}</span></td>
-            <td>{{this.avgDailyLiters}} L/d</td>
-            <td>{{{cowSignalsHtml this}}}</td>
           </tr>
           {{/each}}
           {{#if this.isLast}}
@@ -881,8 +911,6 @@
             <td>{{formatNum ../data.milk.totalLiters}} L</td>
             <td>{{formatNum ../data.milk.prevTotalLiters}} L</td>
             <td>{{signedLiters ../data.milk.litersDeltaAbs}}</td>
-            <td>{{../data.milk.avgDailyLiters}} L/d</td>
-            <td></td>
           </tr>
           {{/if}}
         </tbody>
@@ -890,7 +918,7 @@
     </div>
     {{/each}}
   {{else}}
-  <div class="report-section">
+  <div class="report-section" data-export-page="Milk_Leaderboard">
     <div class="section-header">
       <div class="section-kicker">{{brandName}} &bull; Milk Production</div>
       <h2 class="section-h2">Ranked Cow Milk Leaderboard</h2>
@@ -907,7 +935,7 @@
   <!-- SECTION 3: VISUAL PRODUCTION DIAGNOSTICS & ROSTER CHANGES           -->
   <!-- =================================================================== -->
   {{#if sections.includeVisualDiagnostics}}
-  <div class="report-section">
+  <div class="report-section" data-export-page="Production_Visuals">
     <div class="section-header">
       <div class="section-kicker">{{brandName}} &bull; Production Diagnostics</div>
       <h2 class="section-h2">Visual Yield Analysis &amp; Milking Roster Changes</h2>
@@ -966,7 +994,7 @@
   <!-- SECTION 4: FINANCIAL PERFORMANCE & UNIT ECONOMICS                   -->
   <!-- =================================================================== -->
   {{#if hasFinancesSection}}
-  <div class="report-section">
+  <div class="report-section" data-export-page="Financial_Performance">
     <div class="section-header">
       <div class="section-kicker">{{brandName}} &bull; Financial Performance</div>
       <h2 class="section-h2">Revenue, Operating Costs &amp; Milk Unit Economics</h2>
@@ -1078,7 +1106,7 @@
   <!-- SECTION 5: HERD HEALTH, CALVING FORECAST & FEED STOCK RUNWAY        -->
   <!-- =================================================================== -->
   {{#if sections.includeHerdAndStock}}
-  <div class="report-section">
+  <div class="report-section" data-export-page="Herd_Health_Stock">
     <div class="section-header">
       <div class="section-kicker">{{brandName}} &bull; Herd &amp; Inventory Readiness</div>
       <h2 class="section-h2">Herd Health, Calving Forecast &amp; Feed Stock Runway</h2>
@@ -1200,7 +1228,7 @@
   <!-- SECTION 6: PRIORITY ACTION PLAN                                     -->
   <!-- =================================================================== -->
   {{#if (and sections.includeAiInsights ai ai.actionPlan.length)}}
-  <div class="report-section">
+  <div class="report-section" data-export-page="Priority_Action_Plan">
     <div class="section-header">
       <div class="section-kicker">{{brandName}} &bull; Management Review</div>
       <h2 class="section-h2">Priority Action Plan</h2>
@@ -1233,7 +1261,7 @@
   <!-- SECTION 7: SAVED MANAGEMENT COMMENTARY & ADMINISTRATIVE SIGN-OFF    -->
   <!-- =================================================================== -->
   {{#if sections.includeManagementNotes}}
-  <div class="report-section">
+  <div class="report-section" data-export-page="Commentary_SignOff">
     <div class="section-header">
       <div class="section-kicker">{{brandName}} &bull; Administrative Verification</div>
       <h2 class="section-h2">Management Commentary &amp; Sign-Off</h2>
