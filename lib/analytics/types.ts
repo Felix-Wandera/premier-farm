@@ -56,6 +56,7 @@ export interface CowPerformanceRow {
   name: string;
   tagNumber: string | null;
   species: string;
+  animalStatus: string;
   rank: number;
   prevRank: number | null;
   rankDelta: number | null;
@@ -205,6 +206,7 @@ export interface FinanceAnalyticsResult {
   netDeltaAbs: number;
   netDeltaPct: number | null;
   profitMarginPct: number;
+  mortalityAssetLoss: number;
   unitEconomics: {
     realizedMilkPricePerLiter: number | null;
     costPerLiterProduced: number | null;
@@ -231,6 +233,23 @@ export interface FinanceAnalyticsResult {
   }>;
 }
 
+export interface PeriodDepartureItem {
+  id: string;
+  name: string;
+  tagNumber: string | null;
+  species: string;
+  status: "DECEASED" | "SOLD";
+  date: string;
+  ageMonthsAtDeparture: number | null;
+  ageGroup: "Calf (<6m)" | "Adult / Youngstock" | "Unknown";
+  deathCategory: string | null;
+  causeOfDeath: string | null;
+  estimatedLossValue: number | null;
+  saleAmount: number | null;
+  buyerName: string | null;
+  diedWithin14dOfTreatment: boolean;
+}
+
 export interface HerdAnalyticsResult {
   livingTotal: number;
   active: number;
@@ -240,7 +259,15 @@ export interface HerdAnalyticsResult {
   periodAdditions: number;
   periodSales: number;
   periodDeaths: number;
+  calfDeaths: number;
+  adultDeaths: number;
   mortalityRatePct: number;
+  calfMortalityRatePct: number;
+  periodPregnancyLosses: number;
+  periodMortalityAssetLoss: number | null;
+  periodDepartures: PeriodDepartureItem[];
+  deathsByCause: Array<{ label: string; count: number }>;
+  deathsBySpecies: Array<{ label: string; count: number }>;
   pendingPregnanciesCount: number;
   speciesBreakdown: Array<{
     species: string;

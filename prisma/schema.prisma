@@ -147,10 +147,12 @@ model Animal {
   tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   // Sale or Death details
-  dateOfDeath  DateTime?
-  causeOfDeath String?
-  saleId       String?   @unique
-  sale         Sale?     @relation(fields: [saleId], references: [id])
+  dateOfDeath        DateTime?
+  causeOfDeath       String?
+  deathCategory      DeathCategory?
+  estimatedLossValue Float?
+  saleId             String?   @unique
+  sale               Sale?     @relation(fields: [saleId], references: [id])
 
   // Genealogy / Breeding
   motherId   String?
@@ -192,6 +194,16 @@ enum AnimalStatus {
   SOLD
   DECEASED
   SICK
+}
+
+enum DeathCategory {
+  DISEASE
+  INJURY
+  BIRTH_COMPLICATION
+  OLD_AGE
+  PREDATOR_OR_THEFT
+  CULLED_OR_SLAUGHTER
+  UNKNOWN
 }
 
 // =======================
@@ -277,6 +289,8 @@ model BreedingEvent {
   sireDetails  String? // Details/Name of the sire used
   expectedDate DateTime? // Expected birth date
   actualDate   DateTime? // Actual birth date
+  outcome      BreedingOutcome @default(OPEN)
+  closedAt     DateTime?
   notes        String?
 
   // Tenant Isolation
@@ -299,6 +313,14 @@ enum BreedingEventType {
   NATURAL_MATING
   PREGNANCY_CHECK
   BIRTH
+}
+
+enum BreedingOutcome {
+  OPEN
+  COMPLETED
+  ANIMAL_DECEASED
+  ANIMAL_SOLD
+  CANCELLED
 }
 
 // =======================

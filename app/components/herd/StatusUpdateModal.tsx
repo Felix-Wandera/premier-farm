@@ -11,10 +11,32 @@ export interface StatusAdditionalPayload {
   date: string;
   overrideWarnings?: boolean;
   cause?: string;
+  deathCategory?:
+    | "DISEASE"
+    | "INJURY"
+    | "BIRTH_COMPLICATION"
+    | "OLD_AGE"
+    | "PREDATOR_OR_THEFT"
+    | "CULLED_OR_SLAUGHTER"
+    | "UNKNOWN";
+  estimatedLossValue?: number;
   amount?: number;
   buyerName?: string;
   notes?: string;
 }
+
+const DEATH_CATEGORY_OPTIONS: Array<{
+  value: NonNullable<StatusAdditionalPayload["deathCategory"]>;
+  label: string;
+}> = [
+  { value: "DISEASE", label: "Disease / Illness" },
+  { value: "BIRTH_COMPLICATION", label: "Birth / Calving Complication" },
+  { value: "INJURY", label: "Injury / Accident" },
+  { value: "OLD_AGE", label: "Old Age / Natural" },
+  { value: "PREDATOR_OR_THEFT", label: "Predator / Theft" },
+  { value: "CULLED_OR_SLAUGHTER", label: "Culled / Emergency Slaughter" },
+  { value: "UNKNOWN", label: "Unknown / Unconfirmed" },
+];
 
 interface StatusUpdateModalProps {
   isOpen: boolean;
@@ -37,6 +59,9 @@ export default function StatusUpdateModal({
   const [status, setStatus] = useState("SOLD");
   const [date, setDate] = useState(todayStr);
   const [cause, setCause] = useState("");
+  const [deathCategory, setDeathCategory] =
+    useState<NonNullable<StatusAdditionalPayload["deathCategory"]>>("DISEASE");
+  const [estimatedLossValue, setEstimatedLossValue] = useState("");
   const [amount, setAmount] = useState("");
   const [buyerName, setBuyerName] = useState("");
   const [notes, setNotes] = useState("");
@@ -70,6 +95,11 @@ export default function StatusUpdateModal({
     const payload: StatusAdditionalPayload = { date, overrideWarnings };
     if (status === "DECEASED") {
       payload.cause = cause.trim();
+      payload.deathCategory = deathCategory;
+      const parsedLoss = parseFloat(estimatedLossValue);
+      if (!isNaN(parsedLoss) && parsedLoss > 0) {
+        payload.estimatedLossValue = parsedLoss;
+      }
     } else if (status === "SOLD") {
       payload.amount = parseFloat(amount);
       payload.buyerName = buyerName.trim();
@@ -160,16 +190,54 @@ export default function StatusUpdateModal({
         </div>
 
         {status === "DECEASED" && (
-          <div className={sheetStyles.fieldGroup}>
-            <label className={sheetStyles.label}>Cause of Death *</label>
-            <input
-              type="text"
-              placeholder="e.g. Bloat, East Coast Fever, Complications"
-              className={sheetStyles.input}
-              value={cause}
-              onChange={(e) => setCause(e.target.value)}
-            />
-          </div>
+          <>
+            <div className={sheetStyles.fieldGroup}>
+              <label className={sheetStyles.label}>Cause Category *</label>
+              <select
+                className={sheetStyles.input}
+                value={deathCategory}
+                onChange={(e) =>
+                  setDeathCategory(
+                    e.target.value as NonNullable<StatusAdditionalPayload["deathCategory"]>
+                  )
+                }
+              >
+                {DEATH_CATEGORY_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className={sheetStyles.fieldGroup}>
+              <label className={sheetStyles.label}>Cause of Death Details *</label>
+              <input
+                type="text"
+                placeholder="e.g. Bloat, East Coast Fever, Calving Complications"
+                className={sheetStyles.input}
+                value={cause}
+                onChange={(e) => setCause(e.target.value)}
+              />
+            </div>
+
+            <div className={sheetStyles.fieldGroup}>
+              <label className={sheetStyles.label}>Estimated Animal Value (KES, optional)</label>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                placeholder="e.g. 55000"
+                className={`${sheetStyles.input} tabular-nums`}
+                value={estimatedLossValue}
+                onChange={(e) => setEstimatedLossValue(e.target.value)}
+              />
+              <span className={sheetStyles.hint}>
+                Tracked as a non-cash mortality asset loss in financial reports (does not alter cash expenses).
+              </span>
+            </div>
+          </>
         )}
 
         {status === "SOLD" && (

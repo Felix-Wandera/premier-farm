@@ -188,8 +188,11 @@ export async function getAnalyticsDashboardData(
         status: true,
         dateOfBirth: true,
         dateOfDeath: true,
+        causeOfDeath: true,
+        deathCategory: true,
+        estimatedLossValue: true,
         createdAt: true,
-        sale: { select: { date: true } },
+        sale: { select: { date: true, amount: true, buyerName: true } },
       },
     }),
     fetchMilkLogsSafe(tenantId, earliestTrailingStart, range.effectiveEnd),
@@ -302,18 +305,6 @@ export async function getAnalyticsDashboardData(
     now,
   });
 
-  const financesData = canViewFinances
-    ? computeFinanceAnalytics({
-        range,
-        salesCurrent,
-        prevIncome: salesPrevAgg._sum.amount || 0,
-        expensesCurrent,
-        prevExpenses: expensesPrevAgg._sum.amount || 0,
-        totalMilkLiters: milkData.totalLiters,
-        soldMilkLiters,
-      })
-    : null;
-
   const herdData = computeHerdAnalytics({
     range,
     allAnimals,
@@ -323,6 +314,19 @@ export async function getAnalyticsDashboardData(
     canViewFinances,
     now,
   });
+
+  const financesData = canViewFinances
+    ? computeFinanceAnalytics({
+        range,
+        salesCurrent,
+        prevIncome: salesPrevAgg._sum.amount || 0,
+        expensesCurrent,
+        prevExpenses: expensesPrevAgg._sum.amount || 0,
+        totalMilkLiters: milkData.totalLiters,
+        soldMilkLiters,
+        mortalityAssetLoss: herdData.periodMortalityAssetLoss ?? 0,
+      })
+    : null;
 
   const inventoryData = computeInventoryAnalytics({
     inventoryItems,

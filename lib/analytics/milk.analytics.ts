@@ -239,11 +239,13 @@ export function computeMilkAnalytics(params: {
       ((totalLiters / Math.max(1, range.elapsedDays)) * 7).toFixed(1)
     );
 
+    const animalStatus = animal?.status || "ACTIVE";
+    const isDeparted = animalStatus === "DECEASED" || animalStatus === "SOLD";
     const tier = classifyTier(totalLiters, benchmarks);
     const prevTier = prevLiters > 0 ? classifyTier(prevLiters, benchmarks) : null;
     const hadBeforePrev = everMilkedBeforePrevIds.has(animalId);
     const tierTransition = computeTierTransition(tier, prevTier, hadBeforePrev);
-    const isCriticalLow = totalLiters < benchmarks.criticalFloor;
+    const isCriticalLow = !isDeparted && totalLiters < benchmarks.criticalFloor;
 
     let nextTierLabel: string | null = null;
     let litersToNextTier: number | null = null;
@@ -285,10 +287,10 @@ export function computeMilkAnalytics(params: {
       }
     }
 
-    // Rolling 7d drop alert
+    // Rolling 7d drop alert (skip for already-departed animals so they aren't flagged as sick)
     const rolling = rollingByCow.get(animalId);
     let dropAlertPct: number | null = null;
-    if (rolling && rolling.recentDays.size >= 2 && rolling.priorDays.size >= 3) {
+    if (!isDeparted && rolling && rolling.recentDays.size >= 2 && rolling.priorDays.size >= 3) {
       const recentAvg = rolling.recentSum / rolling.recentDays.size;
       const priorAvg = rolling.priorSum / rolling.priorDays.size;
       if (priorAvg > 0) {
@@ -309,6 +311,7 @@ export function computeMilkAnalytics(params: {
       name: animal?.name || "Unnamed",
       tagNumber: animal?.tagNumber || null,
       species: formatSpeciesLabel(animal?.species || "DAIRY_COW"),
+      animalStatus,
       rank,
       prevRank,
       rankDelta,
@@ -517,7 +520,10 @@ export function computeMilkAnalytics(params: {
         }
       : null;
 
-  const worstDrop = [...returningCows].sort((a, b) => a.deltaLiters - b.deltaLiters)[0];
+  const livingReturningCows = returningCows.filter(
+    (c) => c.animalStatus !== "DECEASED" && c.animalStatus !== "SOLD"
+  );
+  const worstDrop = [...livingReturningCows].sort((a, b) => a.deltaLiters - b.deltaLiters)[0];
   const biggestDropCow =
     worstDrop && worstDrop.deltaLiters < 0
       ? {

@@ -280,7 +280,11 @@ export default function MilkAndCowsTab({
                         <strong>{cow.avgDailyLiters} L/d</strong>
                       </td>
                       <td>
-                        {cow.dropAlertPct !== null ? (
+                        {cow.animalStatus === "DECEASED" ? (
+                          <span className={styles.badgeCritical}>Deceased</span>
+                        ) : cow.animalStatus === "SOLD" ? (
+                          <span className={styles.badgeWarn}>Sold</span>
+                        ) : cow.dropAlertPct !== null ? (
                           <span className={styles.badgeCritical}>
                             <AlertTriangle size={12} /> Down {cow.dropAlertPct}% (7d)
                           </span>

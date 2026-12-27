@@ -1121,13 +1121,13 @@
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Herd Changes</div>
-        <div class="kpi-val">+{{data.herd.periodAdditions}} / -{{data.herd.periodSales}}</div>
-        <div class="kpi-sub">{{data.herd.mortalityRatePct}}% mortality</div>
+        <div class="kpi-val">+{{data.herd.periodAdditions}} / -{{add data.herd.periodSales data.herd.periodDeaths}}</div>
+        <div class="kpi-sub">{{data.herd.periodSales}} sold &bull; {{data.herd.periodDeaths}} died ({{data.herd.mortalityRatePct}}%)</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Pregnancies</div>
         <div class="kpi-val">{{data.herd.pendingPregnanciesCount}}</div>
-        <div class="kpi-sub">{{data.herd.overdueEvents.length}} overdue checks</div>
+        <div class="kpi-sub">{{data.herd.overdueEvents.length}} overdue checks{{#if (gt data.herd.periodPregnancyLosses 0)}} &bull; {{data.herd.periodPregnancyLosses}} lost{{/if}}</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Health Care Logs</div>
@@ -1149,6 +1149,51 @@
         {{{ageCohortBarsHtml data.herd.ageCohorts}}}
       </div>
     </div>
+
+    {{#if data.herd.periodDepartures.length}}
+    <div class="sub-heading">
+      Period Mortality &amp; Sales Log
+      {{#if (gt data.herd.calfDeaths 0)}}
+        <span style="font-weight:500;color:#64748B;font-size:7.6pt;">&nbsp;&bull;&nbsp;Calf mortality: {{data.herd.calfDeaths}} ({{data.herd.calfMortalityRatePct}}%)</span>
+      {{/if}}
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Animal</th>
+          <th>Species</th>
+          <th>Outcome</th>
+          <th>Date</th>
+          <th>Cause / Sale Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each data.herd.periodDepartures}}
+        <tr>
+          <td><strong>{{this.name}}</strong>{{#if this.tagNumber}} (#{{this.tagNumber}}){{/if}}</td>
+          <td>{{this.species}}</td>
+          <td>
+            {{#if (eq this.status "DECEASED")}}
+              <span class="tier-critical">Deceased</span>
+            {{else}}
+              <span class="chip-warn">Sold</span>
+            {{/if}}
+          </td>
+          <td>{{this.date}}</td>
+          <td>
+            {{#if (eq this.status "DECEASED")}}
+              {{#if this.deathCategory}}<strong>{{this.deathCategory}}</strong>{{#if this.causeOfDeath}}: {{/if}}{{/if}}{{this.causeOfDeath}}
+              {{#if this.diedWithin14dOfTreatment}} <span class="chip-danger">Treated &le;14d prior</span>{{/if}}
+            {{else}}
+              {{#if this.buyerName}}Buyer: {{this.buyerName}}{{/if}}
+              {{#if this.saleAmount}}{{#if this.buyerName}} &bull; {{/if}}{{formatMoney this.saleAmount ../data.meta.currencySymbol}}{{/if}}
+            {{/if}}
+          </td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{/if}}
 
     {{#if data.herd.repeatTreatedAnimals.length}}
     <div class="sub-heading">Repeat-Treated Animals (Last 90 Days)</div>

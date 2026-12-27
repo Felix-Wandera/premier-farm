@@ -50,13 +50,33 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: "Forbidden: Missing herd:view permission." }, { status: 403 });
       }
 
+      const canViewFinances = hasPermission("finances:view");
       const animals = await prisma.animal.findMany({
         where: { tenantId, isDeleted: false },
-        include: { mother: { select: { name: true, tagNumber: true } } },
+        include: {
+          mother: { select: { name: true, tagNumber: true } },
+          sale: { select: { date: true, amount: true, buyerName: true } },
+        },
         orderBy: { name: "asc" },
       });
 
-      let csv = "Name,Tag Number,Species,Breed,Gender,Status,Sire,Dam,Date of Birth\n";
+      const headers = [
+        "Name",
+        "Tag Number",
+        "Species",
+        "Breed",
+        "Gender",
+        "Status",
+        "Sire",
+        "Dam",
+        "Date of Birth",
+        "Date of Death",
+        "Death Category",
+        "Cause of Death",
+        "Date Sold",
+        ...(canViewFinances ? ["Sale Price", "Estimated Mortality Loss"] : []),
+      ];
+      let csv = headers.join(",") + "\n";
       for (const a of animals) {
         const damStr = a.mother
           ? `${a.mother.name}${a.mother.tagNumber ? ` (#${a.mother.tagNumber})` : ""}`
@@ -72,6 +92,16 @@ export async function GET(req: NextRequest) {
             escapeCsv(a.fatherName),
             escapeCsv(damStr),
             escapeCsv(a.dateOfBirth ? a.dateOfBirth.toISOString().split("T")[0] : ""),
+            escapeCsv(a.dateOfDeath ? a.dateOfDeath.toISOString().split("T")[0] : ""),
+            escapeCsv(a.deathCategory ? a.deathCategory.replace(/_/g, " ") : ""),
+            escapeCsv(a.causeOfDeath),
+            escapeCsv(a.sale?.date ? a.sale.date.toISOString().split("T")[0] : ""),
+            ...(canViewFinances
+              ? [
+                  escapeCsv(a.sale?.amount ?? ""),
+                  escapeCsv(a.estimatedLossValue ?? ""),
+                ]
+              : []),
           ].join(",") + "\n";
       }
 
@@ -109,7 +139,7 @@ export async function GET(req: NextRequest) {
 
         let csv = `Period,${escapeCsv(report.meta.periodLabel)},Comparison,${escapeCsv(report.meta.comparisonLabel)}\n`;
         csv +=
-          "Rank,Prev Rank,Rank Change,Cow Name,Cow Tag,Species,Tier,Current Liters,Prior Liters,Variance (L),Variance (%),Milking Days,Avg L/Day,Spillage Sessions\n";
+          "Rank,Prev Rank,Rank Change,Cow Name,Cow Tag,Species,Animal Status,Tier,Current Liters,Prior Liters,Variance (L),Variance (%),Milking Days,Avg L/Day,Spillage Sessions\n";
 
         for (const c of report.milk.cowLeaderboard) {
           const rankDeltaStr =
@@ -122,6 +152,7 @@ export async function GET(req: NextRequest) {
               escapeCsv(c.name),
               escapeCsv(c.tagNumber),
               escapeCsv(c.species),
+              escapeCsv(c.animalStatus),
               escapeCsv(c.tier),
               escapeCsv(c.totalLiters),
               escapeCsv(c.prevTotalLiters),
@@ -435,9 +466,9 @@ export async function GET(req: NextRequest) {
 
     if (canHerd) {
       csv += "=== HERD DIRECTORY ===\n";
-      csv += "Name,Tag Number,Species,Gender,Status,DOB\n";
+      csv += "Name,Tag Number,Species,Gender,Status,DOB,Date of Death,Death Category,Cause of Death\n";
       for (const a of animals) {
-        csv += `${escapeCsv(a.name)},${escapeCsv(a.tagNumber)},${escapeCsv(a.species)},${escapeCsv(a.gender)},${escapeCsv(a.status)},${escapeCsv(a.dateOfBirth ? a.dateOfBirth.toISOString().split("T")[0] : "")}\n`;
+        csv += `${escapeCsv(a.name)},${escapeCsv(a.tagNumber)},${escapeCsv(a.species)},${escapeCsv(a.gender)},${escapeCsv(a.status)},${escapeCsv(a.dateOfBirth ? a.dateOfBirth.toISOString().split("T")[0] : "")},${escapeCsv(a.dateOfDeath ? a.dateOfDeath.toISOString().split("T")[0] : "")},${escapeCsv(a.deathCategory ? a.deathCategory.replace(/_/g, " ") : "")},${escapeCsv(a.causeOfDeath)}\n`;
       }
       csv += "\n";
     }

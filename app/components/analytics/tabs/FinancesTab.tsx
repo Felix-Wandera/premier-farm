@@ -74,7 +74,12 @@ export default function FinancesTab({ data }: { data: AnalyticsDashboardData }) 
           >
             {formatMoney(fin.netProfit, currency)}
           </div>
-          <div className={styles.kpiSub}>Margin: {fin.profitMarginPct}%</div>
+          <div className={styles.kpiSub}>
+            Margin: {fin.profitMarginPct}%
+            {fin.mortalityAssetLoss > 0
+              ? ` • Non-cash loss: ${formatMoney(fin.mortalityAssetLoss, currency)}`
+              : ""}
+          </div>
         </div>
 
         <div className={styles.kpiCard}>

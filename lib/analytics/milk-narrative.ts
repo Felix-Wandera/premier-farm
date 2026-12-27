@@ -148,7 +148,12 @@ export function buildMilkExecutiveNarrative(params: {
   // 3. Lower Performers & Roster Changes Bullets
   const lowCows = leaderboard.filter((c) => c.tier === "LOW");
   const lowBlock = tierSummaries.find((t) => t.tier === "LOW");
-  const criticalCows = lowCows.filter((c) => c.isCriticalLow);
+  const criticalCows = lowCows.filter(
+    (c) => c.isCriticalLow && c.animalStatus !== "DECEASED" && c.animalStatus !== "SOLD"
+  );
+  const midPeriodDepartures = leaderboard.filter(
+    (c) => c.animalStatus === "DECEASED" || c.animalStatus === "SOLD"
+  );
   const lowSummary: string[] = [];
 
   if (lowCows.length > 0 && lowBlock) {
@@ -183,6 +188,16 @@ export function buildMilkExecutiveNarrative(params: {
   if (exits.length > 0) {
     lowSummary.push(
       `Removed from active milking board: ${exits.map((r) => `${r.name} (${r.statusLabel}, prev ${r.prevLiters.toFixed(1)} L)`).join(", ")}.`
+    );
+  }
+  if (midPeriodDepartures.length > 0) {
+    lowSummary.push(
+      `Mid-period herd departures with partial-period milk: ${midPeriodDepartures
+        .map(
+          (c) =>
+            `${c.name} (${c.animalStatus === "DECEASED" ? "Deceased" : "Sold"}, logged ${c.totalLiters.toFixed(1)} L before departure)`
+        )
+        .join(", ")}.`
     );
   }
 

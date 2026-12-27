@@ -388,6 +388,18 @@ const statusUpdateSchema = z.object({
   status: z.enum(["DECEASED", "SOLD"]),
   date: z.string().min(1, "Date is required"),
   cause: z.string().optional(),
+  deathCategory: z
+    .enum([
+      "DISEASE",
+      "INJURY",
+      "BIRTH_COMPLICATION",
+      "OLD_AGE",
+      "PREDATOR_OR_THEFT",
+      "CULLED_OR_SLAUGHTER",
+      "UNKNOWN",
+    ])
+    .optional(),
+  estimatedLossValue: z.coerce.number().min(0).optional(),
   amount: z.coerce.number().min(0).optional(),
   buyerName: z.string().optional(),
   notes: z.string().optional(),
@@ -450,29 +462,52 @@ export async function updateAnimalStatus(
     }
 
     const warnings: string[] = [];
+    let requiresAdminOverride = false;
+
     if (data.status === "SOLD" && data.amount) {
       if (data.amount > 500000) {
         warnings.push(`Sale price of KES ${data.amount.toLocaleString()} is unusually high (> KES 500,000).`);
+        requiresAdminOverride = true;
       } else if (data.amount < 2000) {
         warnings.push(`Sale price of KES ${data.amount.toLocaleString()} is unusually low (< KES 2,000).`);
+        requiresAdminOverride = true;
       }
     }
 
-    if (warnings.length > 0 && !(data.overrideWarnings && isAdmin)) {
+    const openBreedingCount = await prisma.breedingEvent.count({
+      where: {
+        animalId: id,
+        tenantId,
+        actualDate: null,
+        outcome: "OPEN",
+        isDeleted: false,
+      },
+    });
+    if (openBreedingCount > 0) {
+      warnings.push(
+        `"${animal.name}" has ${openBreedingCount} open breeding/pregnancy record${openBreedingCount > 1 ? "s" : ""}. Confirming will close ${openBreedingCount > 1 ? "them" : "it"} as ${data.status === "DECEASED" ? "Pregnancy Lost (Animal Deceased)" : "Closed (Animal Sold)"} and preserve the history.`
+      );
+    }
+
+    const canOverride = requiresAdminOverride ? isAdmin : true;
+    if (warnings.length > 0 && !(data.overrideWarnings && canOverride)) {
       return {
         success: false,
         code: "OUTLIER_WARNING",
         message: warnings[0],
         warnings,
-        canOverride: isAdmin,
+        canOverride,
       };
     }
 
     await prisma.$transaction(async (tx) => {
-      // Soft-delete any uncompleted upcoming breeding events so sold/deceased animals don't trigger reminders
+      // Preserve breeding history by closing open breeding events with an explicit outcome instead of deleting them
       await tx.breedingEvent.updateMany({
-        where: { animalId: id, tenantId, actualDate: null, isDeleted: false },
-        data: { isDeleted: true, deletedAt: new Date() },
+        where: { animalId: id, tenantId, actualDate: null, outcome: "OPEN", isDeleted: false },
+        data: {
+          outcome: data.status === "DECEASED" ? "ANIMAL_DECEASED" : "ANIMAL_SOLD",
+          closedAt: eventDate,
+        },
       });
 
       if (data.status === "SOLD") {
@@ -503,6 +538,11 @@ export async function updateAnimalStatus(
             status: "DECEASED",
             dateOfDeath: eventDate,
             causeOfDeath: data.cause?.trim() || null,
+            deathCategory: data.deathCategory || "UNKNOWN",
+            estimatedLossValue:
+              data.estimatedLossValue && data.estimatedLossValue > 0
+                ? data.estimatedLossValue
+                : null,
           },
         });
       }
@@ -635,14 +675,34 @@ export async function updateAnimal(id: string, formData: any): Promise<ActionRes
         : existing.status;
 
     await prisma.$transaction(async (tx) => {
-      // If reverting a previously SOLD animal back to ACTIVE/SICK, void its auto-generated Sale record
+      // If reverting a previously SOLD or DECEASED animal back to ACTIVE/SICK, restore its state safely
+      const isRevertingDeparture =
+        (existing.status === "SOLD" || existing.status === "DECEASED") &&
+        (nextStatus === "ACTIVE" || nextStatus === "SICK");
+
       let nextSaleId = existing.saleId;
-      if (existing.status === "SOLD" && (nextStatus === "ACTIVE" || nextStatus === "SICK") && existing.saleId) {
+      if (existing.status === "SOLD" && isRevertingDeparture && existing.saleId) {
         await tx.sale.update({
           where: { id: existing.saleId },
           data: { isDeleted: true, deletedAt: new Date() },
         });
         nextSaleId = null;
+      }
+
+      if (isRevertingDeparture) {
+        await tx.breedingEvent.updateMany({
+          where: {
+            animalId: id,
+            tenantId,
+            outcome: existing.status === "DECEASED" ? "ANIMAL_DECEASED" : "ANIMAL_SOLD",
+            actualDate: null,
+            isDeleted: false,
+          },
+          data: {
+            outcome: "OPEN",
+            closedAt: null,
+          },
+        });
       }
 
       await tx.animal.update({
@@ -658,6 +718,9 @@ export async function updateAnimal(id: string, formData: any): Promise<ActionRes
           saleId: nextSaleId,
           dateOfDeath: nextStatus === "ACTIVE" || nextStatus === "SICK" ? null : existing.dateOfDeath,
           causeOfDeath: nextStatus === "ACTIVE" || nextStatus === "SICK" ? null : existing.causeOfDeath,
+          deathCategory: nextStatus === "ACTIVE" || nextStatus === "SICK" ? null : existing.deathCategory,
+          estimatedLossValue:
+            nextStatus === "ACTIVE" || nextStatus === "SICK" ? null : existing.estimatedLossValue,
           motherId: data.motherId !== undefined || data.motherTag !== undefined ? motherCheck.motherId : existing.motherId,
           fatherName: data.sireName !== undefined ? data.sireName.trim() || null : existing.fatherName,
         },

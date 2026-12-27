@@ -188,7 +188,8 @@ export async function createBreedingEvent(
       const activePendingService = animal.breedingEvents.find(
         (ev) =>
           (ev.eventType === "INSEMINATION" || ev.eventType === "NATURAL_MATING") &&
-          ev.actualDate === null
+          ev.actualDate === null &&
+          ev.outcome === "OPEN"
       );
       if (activePendingService) {
         warnings.push(
@@ -227,6 +228,8 @@ export async function createBreedingEvent(
         sireDetails: sireDetails?.trim() || null,
         expectedDate: computedExpectedDate,
         actualDate: eventType === "BIRTH" ? eventDate : null,
+        outcome: eventType === "BIRTH" ? "COMPLETED" : "OPEN",
+        closedAt: eventType === "BIRTH" ? eventDate : null,
         notes: notes?.trim() || null,
       },
     });
@@ -272,6 +275,8 @@ export async function completeBreedingEvent(
       where: { id: eventId },
       data: {
         actualDate: completionDate,
+        outcome: "COMPLETED",
+        closedAt: completionDate,
         notes: notes ? (event.notes ? `${event.notes} | ${notes}` : notes) : event.notes,
       },
     });
@@ -435,6 +440,7 @@ export async function getUpcomingEvents() {
       tenantId,
       isDeleted: false,
       actualDate: null,
+      outcome: "OPEN",
       animal: { isDeleted: false, status: { in: ["ACTIVE", "SICK"] } },
       expectedDate: {
         gte: thirtyDaysAgo,
@@ -577,6 +583,7 @@ export async function getBreedingHubData() {
     .filter(
       (e) =>
         e.actualDate === null &&
+        e.outcome === "OPEN" &&
         (e.animal.status === "ACTIVE" || e.animal.status === "SICK")
     )
     .sort((a, b) => {

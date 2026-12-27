@@ -55,6 +55,8 @@ CRITICAL RULES:
    - If outlier masking is flagged, explicitly explain how a single high-gain cow masked declines across other cows.
    - If a cow dropped sharply AND has recent veterinary treatment or spillage sessions, connect those facts.
    - If feed/supply items are in CRITICAL or REORDER_SOON runway (< 14 days), highlight the direct risk to milk yield stability.
+   - DEPARTED ANIMALS RULE: Never recommend veterinary checks, feed adjustments, or milking actions for any animal whose animalStatus is "DECEASED" or "SOLD", or that appears in rosterChanges or periodDepartures as Sold/Deceased. Attribute their zero or partial-period milk strictly to herd turnover/departure, never to a yield decline.
+   - MORTALITY GROUNDING RULE: When periodDeaths > 0, summarize deaths strictly using herdAndStock.periodDepartures (names, causes, calf vs. adult, and whether death followed veterinary treatment within 14 days), deathsByCause, and periodPregnancyLosses. Never speculate on unlisted causes.
 4. Keep prose crisp, scannable, and non-verbose. Avoid jargon like "WoW", "MoM", "QoQ", or "YoY" — use plain phrases like "compared to last week", "vs. prior month", etc.
 5. ${cadenceGuidance}
 
@@ -125,6 +127,7 @@ Provide 3 prioritized action items (up to 4 maximum).`;
         rank: c.rank,
         prevRank: c.prevRank,
         name: c.name,
+        animalStatus: c.animalStatus,
         tier: c.tier,
         totalLiters: c.totalLiters,
         prevTotalLiters: c.prevTotalLiters,
@@ -148,6 +151,7 @@ Provide 3 prioritized action items (up to 4 maximum).`;
           prevExpenses: data.finances.prevExpenses,
           netProfit: data.finances.netProfit,
           profitMarginPct: data.finances.profitMarginPct,
+          mortalityAssetLoss: data.finances.mortalityAssetLoss,
           unitEconomics: data.finances.unitEconomics,
           expenseByCategory: data.finances.expenseByCategory.slice(0, 6),
           topBuyers: data.finances.topBuyers.slice(0, 5),
@@ -158,10 +162,31 @@ Provide 3 prioritized action items (up to 4 maximum).`;
           livingTotal: data.herd.livingTotal,
           active: data.herd.active,
           sick: data.herd.sick,
+          soldAllTime: data.herd.soldAllTime,
+          deceasedAllTime: data.herd.deceasedAllTime,
           periodAdditions: data.herd.periodAdditions,
           periodSales: data.herd.periodSales,
           periodDeaths: data.herd.periodDeaths,
+          calfDeaths: data.herd.calfDeaths,
+          adultDeaths: data.herd.adultDeaths,
           mortalityRatePct: data.herd.mortalityRatePct,
+          calfMortalityRatePct: data.herd.calfMortalityRatePct,
+          periodPregnancyLosses: data.herd.periodPregnancyLosses,
+          deathsByCause: data.herd.deathsByCause,
+          periodDepartures: data.herd.periodDepartures.slice(0, 20).map((d) => ({
+            name: d.name,
+            tagNumber: d.tagNumber,
+            species: d.species,
+            status: d.status,
+            date: d.date,
+            ageGroup: d.ageGroup,
+            deathCategory: d.deathCategory,
+            causeOfDeath: d.causeOfDeath,
+            diedWithin14dOfTreatment: d.diedWithin14dOfTreatment,
+            estimatedLossValue: includeFinances ? d.estimatedLossValue : null,
+            saleAmount: includeFinances ? d.saleAmount : null,
+            buyerName: d.buyerName,
+          })),
           pendingPregnanciesCount: data.herd.pendingPregnanciesCount,
           overdueEventsCount: data.herd.overdueEvents.length,
           healthSummary: data.herd.healthSummary,

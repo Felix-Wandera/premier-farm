@@ -43,6 +43,7 @@ export function computeFinanceAnalytics(params: {
   prevExpenses: number;
   totalMilkLiters: number;
   soldMilkLiters: number;
+  mortalityAssetLoss?: number;
 }): FinanceAnalyticsResult {
   const {
     range,
@@ -52,6 +53,7 @@ export function computeFinanceAnalytics(params: {
     prevExpenses,
     totalMilkLiters,
     soldMilkLiters,
+    mortalityAssetLoss = 0,
   } = params;
 
   const bucketDefs = generateTimeBuckets(range.start, range.effectiveEnd, range.granularity);
@@ -160,6 +162,7 @@ export function computeFinanceAnalytics(params: {
     netDeltaAbs: Math.round(netProfit - prevNet),
     netDeltaPct: computeDeltaPct(netProfit, prevNet),
     profitMarginPct,
+    mortalityAssetLoss: Math.round(mortalityAssetLoss),
     unitEconomics: {
       realizedMilkPricePerLiter,
       costPerLiterProduced,

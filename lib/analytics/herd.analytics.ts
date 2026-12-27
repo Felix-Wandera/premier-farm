@@ -1,6 +1,21 @@
 import { formatSpeciesLabel } from "@/lib/validations";
 import { ResolvedCadenceRange } from "./cadence";
-import { HerdAnalyticsResult } from "./types";
+import { HerdAnalyticsResult, PeriodDepartureItem } from "./types";
+
+const DEATH_CATEGORY_LABELS: Record<string, string> = {
+  DISEASE: "Disease / Illness",
+  INJURY: "Injury / Accident",
+  BIRTH_COMPLICATION: "Birth Complication",
+  OLD_AGE: "Old Age / Natural",
+  PREDATOR_OR_THEFT: "Predator / Theft",
+  CULLED_OR_SLAUGHTER: "Culled / Slaughter",
+  UNKNOWN: "Unknown / Unconfirmed",
+};
+
+function formatDeathCategory(cat: string | null | undefined): string | null {
+  if (!cat) return null;
+  return DEATH_CATEGORY_LABELS[cat] || cat.replace(/_/g, " ");
+}
 
 export interface HerdAnimalInput {
   id: string;
@@ -11,8 +26,11 @@ export interface HerdAnimalInput {
   status: string;
   dateOfBirth: Date | null;
   dateOfDeath: Date | null;
+  causeOfDeath?: string | null;
+  deathCategory?: string | null;
+  estimatedLossValue?: number | null;
   createdAt: Date;
-  sale: { date: Date } | null;
+  sale: { date: Date; amount?: number; buyerName?: string | null } | null;
 }
 
 export interface BreedingEventInput {
@@ -20,6 +38,8 @@ export interface BreedingEventInput {
   eventType: string;
   expectedDate: Date | null;
   actualDate: Date | null;
+  outcome?: string;
+  closedAt?: Date | null;
   animal: {
     id: string;
     name: string;
@@ -36,6 +56,7 @@ export interface HealthPeriodInput {
 }
 
 export interface HealthTreatment90dInput {
+  date?: Date;
   description: string;
   cost: number | null;
   animal: {
@@ -79,6 +100,15 @@ export function computeHerdAnalytics(params: {
     "Unknown Age": 0,
   };
 
+  // Index recent treatment dates by animalId so we can flag deaths occurring within 14d of treatment
+  const treatmentDatesByAnimal = new Map<string, Date[]>();
+  for (const tr of healthRecords90d) {
+    if (!tr.date) continue;
+    const list = treatmentDatesByAnimal.get(tr.animal.id) || [];
+    list.push(tr.date);
+    treatmentDatesByAnimal.set(tr.animal.id, list);
+  }
+
   let activeCount = 0;
   let sickCount = 0;
   let soldCount = 0;
@@ -86,6 +116,15 @@ export function computeHerdAnalytics(params: {
   let periodAdditions = 0;
   let periodSales = 0;
   let periodDeaths = 0;
+  let calfDeaths = 0;
+  let adultDeaths = 0;
+  let periodCalfSales = 0;
+  let periodCalfAdditions = 0;
+  let periodMortalityAssetLoss = 0;
+
+  const departureEntries: Array<{ sortTs: number; item: PeriodDepartureItem }> = [];
+  const deathsByCauseMap = new Map<string, number>();
+  const deathsBySpeciesMap = new Map<string, number>();
 
   for (const a of allAnimals) {
     if (a.status === "ACTIVE") activeCount++;
@@ -93,7 +132,16 @@ export function computeHerdAnalytics(params: {
     else if (a.status === "SOLD") soldCount++;
     else if (a.status === "DECEASED") deceasedCount++;
 
-    if (a.createdAt >= range.start && a.createdAt <= range.effectiveEnd) periodAdditions++;
+    const addedInPeriod = a.createdAt >= range.start && a.createdAt <= range.effectiveEnd;
+    if (addedInPeriod) {
+      periodAdditions++;
+      if (a.dateOfBirth) {
+        const ageAtEndMonths =
+          (range.effectiveEnd.getTime() - a.dateOfBirth.getTime()) / (1000 * 60 * 60 * 24 * 30.44);
+        if (ageAtEndMonths < 6) periodCalfAdditions++;
+      }
+    }
+
     if (
       a.status === "SOLD" &&
       a.sale?.date &&
@@ -101,7 +149,49 @@ export function computeHerdAnalytics(params: {
       a.sale.date <= range.effectiveEnd
     ) {
       periodSales++;
+      const ageMonths = a.dateOfBirth
+        ? Math.max(
+            0,
+            Math.round(
+              (a.sale.date.getTime() - a.dateOfBirth.getTime()) / (1000 * 60 * 60 * 24 * 30.44)
+            )
+          )
+        : null;
+      if (ageMonths !== null && ageMonths < 6) periodCalfSales++;
+
+      departureEntries.push({
+        sortTs: a.sale.date.getTime(),
+        item: {
+          id: a.id,
+          name: a.name,
+          tagNumber: a.tagNumber,
+          species: formatSpeciesLabel(a.species),
+          status: "SOLD",
+          date: a.sale.date.toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }),
+          ageMonthsAtDeparture: ageMonths,
+          ageGroup:
+            ageMonths === null
+              ? "Unknown"
+              : ageMonths < 6
+                ? "Calf (<6m)"
+                : "Adult / Youngstock",
+          deathCategory: null,
+          causeOfDeath: null,
+          estimatedLossValue: null,
+          saleAmount:
+            canViewFinances && typeof a.sale.amount === "number"
+              ? Math.round(a.sale.amount)
+              : null,
+          buyerName: a.sale.buyerName || null,
+          diedWithin14dOfTreatment: false,
+        },
+      });
     }
+
     if (
       a.status === "DECEASED" &&
       a.dateOfDeath &&
@@ -109,6 +199,67 @@ export function computeHerdAnalytics(params: {
       a.dateOfDeath <= range.effectiveEnd
     ) {
       periodDeaths++;
+      if (a.estimatedLossValue && a.estimatedLossValue > 0) {
+        periodMortalityAssetLoss += a.estimatedLossValue;
+      }
+
+      const ageMonths = a.dateOfBirth
+        ? Math.max(
+            0,
+            Math.round(
+              (a.dateOfDeath.getTime() - a.dateOfBirth.getTime()) / (1000 * 60 * 60 * 24 * 30.44)
+            )
+          )
+        : null;
+      if (ageMonths !== null && ageMonths < 6) calfDeaths++;
+      else adultDeaths++;
+
+      const categoryLabel = formatDeathCategory(a.deathCategory);
+      const causeGroupKey =
+        categoryLabel || (a.causeOfDeath?.trim() ? a.causeOfDeath.trim() : "Unspecified");
+      deathsByCauseMap.set(causeGroupKey, (deathsByCauseMap.get(causeGroupKey) || 0) + 1);
+
+      const spLabel = formatSpeciesLabel(a.species);
+      deathsBySpeciesMap.set(spLabel, (deathsBySpeciesMap.get(spLabel) || 0) + 1);
+
+      const tDates = treatmentDatesByAnimal.get(a.id) || [];
+      const deathTs = a.dateOfDeath.getTime();
+      const diedWithin14dOfTreatment = tDates.some((d) => {
+        const diffDays = (deathTs - d.getTime()) / (1000 * 60 * 60 * 24);
+        return diffDays >= 0 && diffDays <= 14;
+      });
+
+      departureEntries.push({
+        sortTs: deathTs,
+        item: {
+          id: a.id,
+          name: a.name,
+          tagNumber: a.tagNumber,
+          species: spLabel,
+          status: "DECEASED",
+          date: a.dateOfDeath.toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }),
+          ageMonthsAtDeparture: ageMonths,
+          ageGroup:
+            ageMonths === null
+              ? "Unknown"
+              : ageMonths < 6
+                ? "Calf (<6m)"
+                : "Adult / Youngstock",
+          deathCategory: categoryLabel,
+          causeOfDeath: a.causeOfDeath?.trim() || null,
+          estimatedLossValue:
+            canViewFinances && a.estimatedLossValue && a.estimatedLossValue > 0
+              ? Math.round(a.estimatedLossValue)
+              : null,
+          saleAmount: null,
+          buyerName: null,
+          diedWithin14dOfTreatment,
+        },
+      });
     }
 
     if (a.status === "ACTIVE" || a.status === "SICK") {
@@ -137,9 +288,33 @@ export function computeHerdAnalytics(params: {
   }
 
   const livingHerdTotal = activeCount + sickCount;
-  const mortalityDenom = livingHerdTotal + periodDeaths + periodSales;
+  // Starting herd estimate: living + period departures - period additions, floored at living + period deaths
+  const startOfPeriodHerd = Math.max(
+    livingHerdTotal + periodDeaths,
+    livingHerdTotal + periodDeaths + periodSales - periodAdditions
+  );
   const mortalityRatePct =
-    mortalityDenom > 0 ? Number(((periodDeaths / mortalityDenom) * 100).toFixed(1)) : 0;
+    startOfPeriodHerd > 0 ? Number(((periodDeaths / startOfPeriodHerd) * 100).toFixed(1)) : 0;
+
+  const livingCalves = ageBuckets["Calves (<6m)"] || 0;
+  const calfDenom = Math.max(
+    livingCalves + calfDeaths,
+    livingCalves + calfDeaths + periodCalfSales - periodCalfAdditions
+  );
+  const calfMortalityRatePct =
+    calfDenom > 0 ? Number(((calfDeaths / calfDenom) * 100).toFixed(1)) : 0;
+
+  const periodDepartures = departureEntries
+    .sort((a, b) => b.sortTs - a.sortTs)
+    .map((e) => e.item);
+
+  const deathsByCause = Array.from(deathsByCauseMap.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count);
+
+  const deathsBySpecies = Array.from(deathsBySpeciesMap.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count);
 
   const forecastMap = new Map<
     string,
@@ -157,10 +332,24 @@ export function computeHerdAnalytics(params: {
 
   const overdueEvents: HerdAnalyticsResult["overdueEvents"] = [];
   let pendingPregnanciesCount = 0;
+  let periodPregnancyLosses = 0;
 
   for (const ev of breedingEventsAll) {
+    if (
+      ev.outcome === "ANIMAL_DECEASED" &&
+      (ev.eventType === "INSEMINATION" ||
+        ev.eventType === "NATURAL_MATING" ||
+        ev.eventType === "PREGNANCY_CHECK") &&
+      ev.closedAt &&
+      ev.closedAt >= range.start &&
+      ev.closedAt <= range.effectiveEnd
+    ) {
+      periodPregnancyLosses++;
+    }
+
     const animalLiving = ev.animal.status === "ACTIVE" || ev.animal.status === "SICK";
-    if (!animalLiving || ev.actualDate !== null || !ev.expectedDate) continue;
+    const isOpen = (ev.outcome ?? "OPEN") === "OPEN";
+    if (!animalLiving || !isOpen || ev.actualDate !== null || !ev.expectedDate) continue;
 
     if (ev.eventType === "INSEMINATION" || ev.eventType === "NATURAL_MATING") {
       pendingPregnanciesCount++;
@@ -224,6 +413,8 @@ export function computeHerdAnalytics(params: {
     }
   >();
   for (const tr of healthRecords90d) {
+    // Only surface living animals on the active repeat-treatment clinical watch list
+    if (tr.animal.status !== "ACTIVE" && tr.animal.status !== "SICK") continue;
     const cur = repeatTreatmentMap.get(tr.animal.id) || {
       id: tr.animal.id,
       name: tr.animal.name,
@@ -256,7 +447,15 @@ export function computeHerdAnalytics(params: {
     periodAdditions,
     periodSales,
     periodDeaths,
+    calfDeaths,
+    adultDeaths,
     mortalityRatePct,
+    calfMortalityRatePct,
+    periodPregnancyLosses,
+    periodMortalityAssetLoss: canViewFinances ? Math.round(periodMortalityAssetLoss) : null,
+    periodDepartures,
+    deathsByCause,
+    deathsBySpecies,
     pendingPregnanciesCount,
     speciesBreakdown: Array.from(speciesMap.values()).sort((a, b) => b.count - a.count),
     ageCohorts: Object.entries(ageBuckets).map(([cohort, count]) => ({ cohort, count })),

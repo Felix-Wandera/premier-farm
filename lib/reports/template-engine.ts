@@ -31,6 +31,7 @@ function registerHandlebarsHelpers() {
   Handlebars.registerHelper("lt", (a: unknown, b: unknown) => Number(a) < Number(b));
   Handlebars.registerHelper("and", (a: unknown, b: unknown) => Boolean(a && b));
   Handlebars.registerHelper("or", (a: unknown, b: unknown) => Boolean(a || b));
+  Handlebars.registerHelper("add", (a: unknown, b: unknown) => (Number(a) || 0) + (Number(b) || 0));
 
   Handlebars.registerHelper("formatNum", (val: unknown) => {
     const num = Number(val);
@@ -107,6 +108,11 @@ function registerHandlebarsHelpers() {
 
   Handlebars.registerHelper("cowSignalsHtml", (cow: CowPerformanceRow) => {
     const chips: string[] = [];
+    if (cow.animalStatus === "DECEASED") {
+      chips.push(`<span class="chip-danger">Deceased</span>`);
+    } else if (cow.animalStatus === "SOLD") {
+      chips.push(`<span class="chip-warn">Sold</span>`);
+    }
     if (cow.leaderStreakCount >= 2) {
       chips.push(`<span class="chip-gold">#1 &times; ${cow.leaderStreakCount}</span>`);
     }
